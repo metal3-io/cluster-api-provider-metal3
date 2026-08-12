@@ -302,6 +302,9 @@ func SetupBootstrapCluster(config *clusterctl.E2EConfig, scheme *runtime.Scheme,
 	clusterProxy := framework.NewClusterProxy("bootstrap", kubeconfigPath, scheme)
 	Expect(clusterProxy).ToNot(BeNil(), "Failed to get a bootstrap cluster proxy")
 
+	// Deploy Alloy now that the bootstrap cluster exists, targeting its kubeconfig.
+	deployAlloyToCluster(context.TODO(), clusterProxy, config.ManagementClusterName)
+
 	return clusterProvider, clusterProxy
 }
 
