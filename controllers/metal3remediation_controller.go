@@ -40,6 +40,7 @@ import (
 	ctrl "sigs.k8s.io/controller-runtime"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/controller"
+	"sigs.k8s.io/controller-runtime/pkg/controller/controllerutil"
 )
 
 const (
@@ -119,6 +120,26 @@ func (r *Metal3RemediationReconciler) Reconcile(ctx context.Context, req ctrl.Re
 	// Fetch the Machine.
 	remediationLog.V(baremetal.VerbosityLevelTrace).Info("Fetching owner Machine")
 	capiMachine, err := util.GetOwnerMachine(ctx, r.Client, metal3Remediation.ObjectMeta)
+
+	// The owner Machine is either not referenced at all or no longer exists.
+	ownerMissing := apierrors.IsNotFound(err) || (err == nil && capiMachine == nil)
+
+	// Without the owner Machine this remediation can never make progress: there is
+	// no path to the Metal3Machine, the BareMetalHost or the workload cluster.
+	//
+	// If the remediation is also being deleted - which is exactly what happens
+	// when the owner Machine is deleted mid-remediation and garbage collection
+	// cascades here - returning an error would never release the finalizer and
+	// the object would sit in Terminating forever. Release it instead.
+	//
+	// The BareMetalHost power off annotation is cleaned up separately by
+	// MachineManager.Delete() on the Metal3Machine deletion path.
+	if ownerMissing && !metal3Remediation.DeletionTimestamp.IsZero() {
+		if controllerutil.RemoveFinalizer(metal3Remediation, infrav1.RemediationFinalizer) {
+			remediationLog.Info("Releasing finalizer of orphaned Metal3Remediation being deleted")
+		}
+		return ctrl.Result{}, nil
+	}
 	if err != nil {
 		return ctrl.Result{}, fmt.Errorf("metal3Remediation's owner Machine could not be retrieved: %w", err)
 	}
