@@ -370,6 +370,12 @@ func newMetal3Machine(name string, meta *metav1.ObjectMeta,
 	}
 }
 
+// withNamespace moves a test object into the given namespace.
+func withNamespace[T client.Object](obj T, namespace string) T {
+	obj.SetNamespace(namespace)
+	return obj
+}
+
 func newBareMetalHost(bmhName string, spec *bmov1alpha1.BareMetalHostSpec,
 	status *bmov1alpha1.BareMetalHostStatus, labels map[string]string, paused bool,
 ) *bmov1alpha1.BareMetalHost {

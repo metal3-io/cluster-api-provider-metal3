@@ -605,6 +605,25 @@ var _ = Describe("Metal3Machine manager", func() {
 				ExpectRequest: false,
 			},
 		),
+		Entry("BareMetalHost To Metal3Machines, cross-namespace ConsumerRef",
+			TestCaseBMHToM3M{
+				Host: &bmov1alpha1.BareMetalHost{
+					ObjectMeta: metav1.ObjectMeta{
+						Name:      "host1",
+						Namespace: namespaceName,
+					},
+					Spec: bmov1alpha1.BareMetalHostSpec{
+						ConsumerRef: &corev1.ObjectReference{
+							Name:       "someothermachine",
+							Namespace:  "other-namespace",
+							Kind:       metal3MachineKind,
+							APIVersion: infrav1.GroupVersion.String(),
+						},
+					},
+				},
+				ExpectRequest: false,
+			},
+		),
 	)
 
 	type TestCaseM3DToM3M struct {
