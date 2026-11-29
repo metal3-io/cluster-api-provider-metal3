@@ -27,6 +27,7 @@ import (
 	"log"
 	"os"
 	"os/exec"
+	"path"
 	"strings"
 
 	"github.com/blang/semver"
@@ -55,6 +56,7 @@ const (
 	imageRegistry     = "quay.io"
 	warningTemplate   = ":rotating_light: This is a %s. Use it only for testing purposes.\nIf you find any bugs, file an [issue](https://github.com/metal3-io/cluster-api-provider-metal3/issues/new/).\n\n"
 	sha256Placeholder = "<IMAGE-SHA256-PLACEHOLDER>"
+	prFilesPerPage    = 100
 )
 
 var (
@@ -208,7 +210,17 @@ func run() int {
 			return 1
 		}
 		if isDependencyPR(pr) {
-			continue
+			// Go module bumps are covered by the Dependencies section below.
+			// Other bumps (Go version, GitHub Actions, images, ...) are not,
+			// so keep them in the PR list.
+			files, err := listPRFiles(context.Background(), client, number)
+			if err != nil {
+				log.Printf("Failed to list files of PR #%d: %v", number, err)
+				return 1
+			}
+			if onlyGoModuleFiles(files) {
+				continue
+			}
 		}
 		switch {
 		case strings.HasPrefix(body, ":sparkles:"), strings.HasPrefix(body, "✨"):
@@ -378,6 +390,39 @@ func isDependencyPR(pr *github.PullRequest) bool {
 		strings.HasPrefix(title, "uplift ") ||
 		strings.HasPrefix(title, "update dependencies") ||
 		strings.HasPrefix(title, "update go dependencies")
+}
+
+// listPRFiles returns the names of all files changed by a pull request.
+func listPRFiles(ctx context.Context, client *github.Client, number int) ([]string, error) {
+	var files []string
+	opts := &github.ListOptions{PerPage: prFilesPerPage}
+	for {
+		page, resp, err := client.PullRequests.ListFiles(ctx, repoOwner, repoName, number, opts)
+		if err != nil {
+			return nil, err
+		}
+		for _, f := range page {
+			files = append(files, f.GetFilename())
+		}
+		if resp.NextPage == 0 {
+			return files, nil
+		}
+		opts.Page = resp.NextPage
+	}
+}
+
+// onlyGoModuleFiles reports whether every changed file is a go.mod or go.sum
+// file, i.e. the change is fully described by the Go module dependency diff.
+func onlyGoModuleFiles(files []string) bool {
+	if len(files) == 0 {
+		return false
+	}
+	for _, f := range files {
+		if base := path.Base(f); base != "go.mod" && base != "go.sum" {
+			return false
+		}
+	}
+	return true
 }
 
 func generateDependencies(ctx context.Context, from, to string, diff func(context.Context, *modiff.Config) (string, error)) (string, error) {
