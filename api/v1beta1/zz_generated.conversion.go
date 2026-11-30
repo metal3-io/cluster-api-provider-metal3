@@ -2033,6 +2033,7 @@ func autoConvert_v1beta2_Metal3MachineStatus_To_v1beta1_Metal3MachineStatus(in *
 	} else {
 		out.Addresses = nil
 	}
+	// WARNING: in.FailureDomain requires manual conversion: does not exist in peer-type
 	// WARNING: in.Initialization requires manual conversion: does not exist in peer-type
 	out.UserData = (*corev1.SecretReference)(unsafe.Pointer(in.UserData))
 	if in.RenderedData != nil {

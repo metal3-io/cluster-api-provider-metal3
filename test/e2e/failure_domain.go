@@ -216,9 +216,26 @@ func FailureDomain(ctx context.Context, inputGetter func() FailureDomainInput) {
 			}
 			g.Expect(bmh.Labels).To(HaveKeyWithValue(failureDomainLabel, m3m.Spec.FailureDomain),
 				"host %s consumed by %s should be labeled with the machine's failure domain", bmh.Name, m3m.Name)
+			g.Expect(m3m.Status.FailureDomain).To(Equal(bmh.Labels[failureDomainLabel]),
+				"Metal3Machine %s should report the failure domain of host %s in status", m3m.Name, bmh.Name)
 			placed++
 		}
 		g.Expect(placed).To(Equal(failureDomainControlPlaneCount))
+	}, input.E2EConfig.GetIntervals(input.SpecName, "wait-control-plane")...).Should(Succeed())
+
+	By("Verifying Cluster API surfaces the placement on Machine.status.failureDomain")
+	Eventually(func(g Gomega) {
+		machines := &clusterv1.MachineList{}
+		g.Expect(c.List(ctx, machines, client.InNamespace(input.Namespace),
+			client.MatchingLabels{clusterv1.ClusterNameLabel: input.ClusterName},
+			client.HasLabels{clusterv1.MachineControlPlaneLabel})).To(Succeed())
+		g.Expect(machines.Items).To(HaveLen(failureDomainControlPlaneCount))
+		for _, machine := range machines.Items {
+			g.Expect(machine.Status.FailureDomain).NotTo(BeEmpty(),
+				"Machine %s should report a failure domain in status", machine.Name)
+			g.Expect(machine.Status.FailureDomain).To(Equal(machine.Spec.FailureDomain),
+				"Machine %s should be placed in its assigned failure domain", machine.Name)
+		}
 	}, input.E2EConfig.GetIntervals(input.SpecName, "wait-control-plane")...).Should(Succeed())
 
 	By("Verifying each control plane Metal3Machine uses the dataTemplate mapped to its assigned failure domain")
