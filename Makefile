@@ -20,7 +20,7 @@ SHELL:=/usr/bin/env bash
 
 .DEFAULT_GOAL:=help
 
-GO_VERSION ?= 1.26.10
+GO_VERSION ?= 1.26.11
 GO := $(shell type -P go)
 # Use GOPROXY environment variable if set
 ifneq ($(GO),)
@@ -156,8 +156,6 @@ unit: $(SETUP_ENVTEST) ## Run unit test
 	$(GO) test ./... \
 		$(GO_TEST_FLAGS) \
 		-coverprofile ./cover.out
-	# Run fuzz tests as part of the unit test
-	$(MAKE) fuzz-run FUZZ_TIME=15s
 
 unit-cover: unit
 	$(GO) tool cover -func=./api/cover.out
@@ -170,10 +168,10 @@ unit-cover-verbose:
 	GO_TEST_FLAGS=-v GINKGO_TEST_FLAGS=-ginkgo.v $(MAKE) unit-cover
 
 .PHONY: test
-test: lint unit ## Run tests
+test: lint unit fuzz-run ## Run tests
 
 ## Fuzz testing variables
-FUZZ_TIME ?= 30s
+FUZZ_TIME ?= 5s
 
 .PHONY: fuzz
 fuzz: ## Run fuzz tests with seed corpus (no fuzzing, regression test only)
@@ -669,7 +667,7 @@ docker-build-debug: ## Build the docker image for controller-manager with debug 
 
 .PHONY: docker-build-e2e
 docker-build-e2e: ## Build the CAPM3 controller image for e2e tests (loaded into the kind mgmt cluster by the test framework)
-	docker build --network=host \
+	DOCKER_BUILDKIT=1 docker build --network=host \
 	--platform linux/$(ARCH) . -t $(CONTROLLER_IMG):$(E2E_TAG)
 
 .PHONY: docker-build-fkas

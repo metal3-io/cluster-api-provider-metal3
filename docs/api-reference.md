@@ -1934,6 +1934,20 @@ spec defines the desired state of Metal3MachineTemplate.
         </td>
         <td>true</td>
       </tr><tr>
+        <td><b><a href="#metal3machinetemplatespecfailuredomaindatatemplatesindex">failureDomainDataTemplates</a></b></td>
+        <td>[]object</td>
+        <td>
+          failureDomainDataTemplates maps failure domain names to Metal3DataTemplate
+references. The mapping is keyed by the failure domain assigned to a
+Metal3Machine cloned from this template (spec.failureDomain, mirrored
+from Machine.spec.failureDomain). When the assigned failure domain is
+present in this list, the machine's dataTemplate is overridden with the
+referenced Metal3DataTemplate before its metadata is rendered. Machines
+without an assigned failure domain, or whose failure domain is not in
+this list, keep the default template.spec.dataTemplate.<br/>
+        </td>
+        <td>false</td>
+      </tr><tr>
         <td><b>nodeReuse</b></td>
         <td>boolean</td>
         <td>
@@ -2438,6 +2452,83 @@ More info: https://kubernetes.io/docs/concepts/overview/working-with-objects/ann
 (scope and select) objects. May match selectors of replication controllers
 and services.
 More info: https://kubernetes.io/docs/concepts/overview/working-with-objects/labels/<br/>
+        </td>
+        <td>false</td>
+      </tr></tbody>
+</table>
+
+
+### Metal3MachineTemplate.spec.failureDomainDataTemplates[index]
+<sup><sup>[↩ Parent](#metal3machinetemplatespec)</sup></sup>
+
+
+
+FailureDomainDataTemplate maps a failure domain name to a Metal3DataTemplate
+reference.
+
+<table>
+    <thead>
+        <tr>
+            <th>Name</th>
+            <th>Type</th>
+            <th>Description</th>
+            <th>Required</th>
+        </tr>
+    </thead>
+    <tbody><tr>
+        <td><b><a href="#metal3machinetemplatespecfailuredomaindatatemplatesindexdatatemplate">dataTemplate</a></b></td>
+        <td>object</td>
+        <td>
+          dataTemplate is a reference to the Metal3DataTemplate to use for
+Metal3Machines assigned to this failure domain.<br/>
+          <br/>
+            <i>Validations</i>:<li>has(self.name): dataTemplate name is required</li>
+        </td>
+        <td>true</td>
+      </tr><tr>
+        <td><b>failureDomain</b></td>
+        <td>string</td>
+        <td>
+          failureDomain is the name of the failure domain, as declared in the
+Metal3Cluster spec.failureDomains and assigned to the Machine by Cluster
+API. The same value is used as the
+infrastructure.cluster.x-k8s.io/failure-domain label on BareMetalHosts
+for host selection, so it is bounded by the label value length limit.<br/>
+        </td>
+        <td>true</td>
+      </tr></tbody>
+</table>
+
+
+### Metal3MachineTemplate.spec.failureDomainDataTemplates[index].dataTemplate
+<sup><sup>[↩ Parent](#metal3machinetemplatespecfailuredomaindatatemplatesindex)</sup></sup>
+
+
+
+dataTemplate is a reference to the Metal3DataTemplate to use for
+Metal3Machines assigned to this failure domain.
+
+<table>
+    <thead>
+        <tr>
+            <th>Name</th>
+            <th>Type</th>
+            <th>Description</th>
+            <th>Required</th>
+        </tr>
+    </thead>
+    <tbody><tr>
+        <td><b>name</b></td>
+        <td>string</td>
+        <td>
+          name of the resource.<br/>
+        </td>
+        <td>false</td>
+      </tr><tr>
+        <td><b>namespace</b></td>
+        <td>string</td>
+        <td>
+          namespace of the resource.<br/>
         </td>
         <td>false</td>
       </tr></tbody>
