@@ -848,6 +848,9 @@ func (m *MachineManager) Update(ctx context.Context) error {
 		return err
 	}
 	if host == nil {
+		// The reported failure domain belongs to the host, so stop reporting
+		// it once the host is gone.
+		m.Metal3Machine.Status.FailureDomain = ""
 		errMessage := "BareMetalHost not found for machine " + m.Machine.Name
 		return WithTransientError(errors.New(errMessage), requeueAfter)
 	}
@@ -1462,6 +1465,13 @@ func (m *MachineManager) updateMachineStatus(ctx context.Context, host *bmov1alp
 	metal3MachineOld := m.Metal3Machine.DeepCopy()
 
 	m.Metal3Machine.Status.Addresses = addrs
+	// Report the failure domain of the associated host. It is taken from the
+	// host label on every update so that it follows the host, and it is empty
+	// when the host carries no label.
+	m.Metal3Machine.Status.FailureDomain = ""
+	if host != nil {
+		m.Metal3Machine.Status.FailureDomain = host.Labels[FailureDomainLabelName]
+	}
 
 	deprecatedv1beta1conditions.MarkTrue(m.Metal3Machine, infrav1.AssociateBMHV1Beta1Condition)
 

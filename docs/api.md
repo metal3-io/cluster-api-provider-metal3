@@ -341,6 +341,22 @@ When the Metal3Machine gets deleted, the CAPM3 controller will remove its
 ownerreference from the data template object. This will trigger the deletion of
 the generated Metal3Data object and the secrets generated for this machine.
 
+### Failure domain reporting
+
+`Metal3Machine.status.failureDomain` reports the failure domain of the
+BareMetalHost the machine is associated with. It is taken from the host's
+`infrastructure.cluster.x-k8s.io/failure-domain` label every time the
+Metal3Machine is updated from its host, so it follows label changes on that
+host, and it is empty while no host is associated or when the host carries no
+such label. It can differ from `spec.failureDomain` when the machine fell back
+to a host outside its assigned failure domain, see
+[Failure domain host selection and the fallback flag](#failure-domain-host-selection-and-the-fallback-flag).
+
+Cluster API copies this value to `Machine.status.failureDomain`, which is what
+`kubectl get machine` shows in its FAILURE DOMAIN column. As with the addresses,
+Cluster API only does so once the Metal3Machine reports
+`status.initialization.provisioned: true` and has `spec.providerID` set.
+
 ### Node address overrides
 
 The addresses in `Machine.status.addresses` are normally derived from the
@@ -733,6 +749,12 @@ The behaviour is now controlled by the manager flag
 `failureDomainDataTemplates` works with either flag value. The default will
 change to `false` in the next release and the flag will be removed afterwards,
 at which point every machine with an assigned failure domain waits.
+
+Whichever host is chosen, `Metal3Machine.status.failureDomain` reports the
+failure domain label of that host, so a machine that fell back to a host outside
+its assigned failure domain shows the difference between `spec.failureDomain`
+and `status.failureDomain`, and on `Machine.status.failureDomain` once
+provisioned. See [Failure domain reporting](#failure-domain-reporting).
 
 ## Metal3DataTemplate
 

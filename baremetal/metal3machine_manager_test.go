@@ -3403,10 +3403,11 @@ var _ = Describe("Metal3Machine manager", func() {
 		}
 
 		type testCaseUpdateMachineStatus struct {
-			Host            *bmov1alpha1.BareMetalHost
-			Machine         *clusterv1.Machine
-			ExpectedMachine clusterv1.Machine
-			M3Machine       infrav1.Metal3Machine
+			Host                  *bmov1alpha1.BareMetalHost
+			Machine               *clusterv1.Machine
+			ExpectedMachine       clusterv1.Machine
+			M3Machine             infrav1.Metal3Machine
+			ExpectedFailureDomain string
 		}
 
 		DescribeTable("Test UpdateMachineStatus",
@@ -3434,6 +3435,7 @@ var _ = Describe("Metal3Machine manager", func() {
 						Expect(m3machine.Status.Addresses[i].Address).To(Equal(address.Address))
 					}
 				}
+				Expect(tc.M3Machine.Status.FailureDomain).To(Equal(tc.ExpectedFailureDomain))
 			},
 			Entry("Machine status updated", testCaseUpdateMachineStatus{
 				Host: &bmov1alpha1.BareMetalHost{
@@ -3596,6 +3598,86 @@ var _ = Describe("Metal3Machine manager", func() {
 					ExpectedMachine: clusterv1.Machine{
 						Status: clusterv1.MachineStatus{},
 					},
+				},
+			),
+			Entry("Machine status failureDomain set from the host label",
+				testCaseUpdateMachineStatus{
+					Host: &bmov1alpha1.BareMetalHost{
+						ObjectMeta: metav1.ObjectMeta{
+							Labels: map[string]string{FailureDomainLabelName: "rack-1"},
+						},
+					},
+					Machine: &clusterv1.Machine{
+						ObjectMeta: metav1.ObjectMeta{
+							Name:      machineName,
+							Namespace: namespaceName,
+						},
+					},
+					M3Machine: infrav1.Metal3Machine{
+						ObjectMeta: metav1.ObjectMeta{
+							Name:      metal3machineName,
+							Namespace: namespaceName,
+						},
+						TypeMeta: metav1.TypeMeta{
+							Kind:       metal3MachineKind,
+							APIVersion: clusterv1.GroupVersion.String(),
+						},
+					},
+					ExpectedFailureDomain: "rack-1",
+				},
+			),
+			Entry("Machine status failureDomain follows the host label, not the assigned failure domain",
+				testCaseUpdateMachineStatus{
+					Host: &bmov1alpha1.BareMetalHost{
+						ObjectMeta: metav1.ObjectMeta{
+							Labels: map[string]string{FailureDomainLabelName: "rack-2"},
+						},
+					},
+					Machine: &clusterv1.Machine{
+						ObjectMeta: metav1.ObjectMeta{
+							Name:      machineName,
+							Namespace: namespaceName,
+						},
+					},
+					M3Machine: infrav1.Metal3Machine{
+						ObjectMeta: metav1.ObjectMeta{
+							Name:      metal3machineName,
+							Namespace: namespaceName,
+						},
+						TypeMeta: metav1.TypeMeta{
+							Kind:       metal3MachineKind,
+							APIVersion: clusterv1.GroupVersion.String(),
+						},
+						Spec: infrav1.Metal3MachineSpec{
+							FailureDomain: "rack-1",
+						},
+					},
+					ExpectedFailureDomain: "rack-2",
+				},
+			),
+			Entry("Machine status failureDomain cleared when the host has no label",
+				testCaseUpdateMachineStatus{
+					Host: &bmov1alpha1.BareMetalHost{},
+					Machine: &clusterv1.Machine{
+						ObjectMeta: metav1.ObjectMeta{
+							Name:      machineName,
+							Namespace: namespaceName,
+						},
+					},
+					M3Machine: infrav1.Metal3Machine{
+						ObjectMeta: metav1.ObjectMeta{
+							Name:      metal3machineName,
+							Namespace: namespaceName,
+						},
+						TypeMeta: metav1.TypeMeta{
+							Kind:       metal3MachineKind,
+							APIVersion: clusterv1.GroupVersion.String(),
+						},
+						Status: infrav1.Metal3MachineStatus{
+							FailureDomain: "rack-1",
+						},
+					},
+					ExpectedFailureDomain: "",
 				},
 			),
 		)
@@ -4584,10 +4666,11 @@ var _ = Describe("Metal3Machine manager", func() {
 	)
 
 	type testCaseUpdate struct {
-		Machine     *clusterv1.Machine
-		Host        *bmov1alpha1.BareMetalHost
-		M3Machine   *infrav1.Metal3Machine
-		ExpectError bool
+		Machine               *clusterv1.Machine
+		Host                  *bmov1alpha1.BareMetalHost
+		M3Machine             *infrav1.Metal3Machine
+		ExpectError           bool
+		ExpectedFailureDomain string
 	}
 
 	DescribeTable("Test Update function",
@@ -4611,6 +4694,7 @@ var _ = Describe("Metal3Machine manager", func() {
 			} else {
 				Expect(err).NotTo(HaveOccurred())
 			}
+			Expect(tc.M3Machine.Status.FailureDomain).To(Equal(tc.ExpectedFailureDomain))
 		},
 		Entry("Update machine", testCaseUpdate{
 			Machine: newMachine(machineName, nil),
@@ -4630,6 +4714,28 @@ var _ = Describe("Metal3Machine manager", func() {
 			),
 			Host:        newBareMetalHost(baremetalhostName, nil, bmov1alpha1.StateNone, nil, false, "metadata", false, "", false),
 			ExpectError: true,
+		}),
+		Entry("Update machine, host label reported in status failureDomain", testCaseUpdate{
+			Machine: newMachine(machineName, nil),
+			M3Machine: newMetal3Machine(metal3machineName, nil, nil,
+				m3mObjectMetaWithValidAnnotations(),
+			),
+			Host: func() *bmov1alpha1.BareMetalHost {
+				host := newBareMetalHost(baremetalhostName, nil, bmov1alpha1.StateNone, nil, false, "metadata", false, "", false)
+				host.Labels = map[string]string{FailureDomainLabelName: "rack-1"}
+				return host
+			}(),
+			ExpectedFailureDomain: "rack-1",
+		}),
+		Entry("Update machine, annotated host missing clears status failureDomain", testCaseUpdate{
+			Machine: newMachine(machineName, nil),
+			M3Machine: newMetal3Machine(metal3machineName, nil,
+				&infrav1.Metal3MachineStatus{FailureDomain: "rack-1"},
+				m3mObjectMetaWithValidAnnotations(),
+			),
+			Host:                  newBareMetalHost("other-host", nil, bmov1alpha1.StateNone, nil, false, "metadata", false, "", false),
+			ExpectError:           true,
+			ExpectedFailureDomain: "",
 		}),
 	)
 

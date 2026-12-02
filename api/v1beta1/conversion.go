@@ -111,6 +111,10 @@ func (src *Metal3Machine) ConvertTo(dstRaw conversion.Hub) error {
 	if ok && restored.Spec.Image.Checksum == nil {
 		dst.Spec.Image.Checksum = nil
 	}
+	// Restore status.failureDomain, which does not exist in v1beta1
+	if ok {
+		dst.Status.FailureDomain = restored.Status.FailureDomain
+	}
 	return nil
 }
 
