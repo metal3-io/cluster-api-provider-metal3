@@ -27,7 +27,6 @@ import (
 	"log"
 	"os"
 	"os/exec"
-	"path"
 	"strings"
 
 	"github.com/blang/semver"
@@ -210,15 +209,15 @@ func run() int {
 			return 1
 		}
 		if isDependencyPR(pr) {
-			// Go module bumps are covered by the Dependencies section below.
-			// Other bumps (Go version, GitHub Actions, images, ...) are not,
-			// so keep them in the PR list.
+			// The Dependencies section below only diffs the root module, so
+			// only root go.mod/go.sum bumps are covered there. Keep everything
+			// else (other modules, Go version, GitHub Actions, images, ...).
 			files, err := listPRFiles(context.Background(), client, number)
 			if err != nil {
 				log.Printf("Failed to list files of PR #%d: %v", number, err)
 				return 1
 			}
-			if onlyGoModuleFiles(files) {
+			if onlyRootGoModuleFiles(files) {
 				continue
 			}
 		}
@@ -411,14 +410,15 @@ func listPRFiles(ctx context.Context, client *github.Client, number int) ([]stri
 	}
 }
 
-// onlyGoModuleFiles reports whether every changed file is a go.mod or go.sum
-// file, i.e. the change is fully described by the Go module dependency diff.
-func onlyGoModuleFiles(files []string) bool {
+// onlyRootGoModuleFiles reports whether every changed file is the root
+// module's go.mod or go.sum, i.e. the change is fully described by the
+// Dependencies section, which only diffs the root module.
+func onlyRootGoModuleFiles(files []string) bool {
 	if len(files) == 0 {
 		return false
 	}
 	for _, f := range files {
-		if base := path.Base(f); base != "go.mod" && base != "go.sum" {
+		if f != "go.mod" && f != "go.sum" {
 			return false
 		}
 	}

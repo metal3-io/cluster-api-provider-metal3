@@ -31,16 +31,36 @@ import (
 	"github.com/google/go-github/github"
 )
 
-func TestOnlyGoModuleFiles(t *testing.T) {
+func TestOnlyRootGoModuleFiles(t *testing.T) {
 	tests := []struct {
 		name  string
 		files []string
 		want  bool
 	}{
 		{
-			name:  "go module bump in several modules",
-			files: []string{"go.mod", "go.sum", "api/go.mod", "test/go.mod", "test/go.sum"},
+			name:  "root module bump",
+			files: []string{"go.mod", "go.sum"},
 			want:  true,
+		},
+		{
+			name:  "test module bump",
+			files: []string{"test/go.mod", "test/go.sum"},
+			want:  false,
+		},
+		{
+			name:  "hack/tools module bump",
+			files: []string{"hack/tools/go.mod", "hack/tools/go.sum"},
+			want:  false,
+		},
+		{
+			name:  "hack/fake-apiserver module bump",
+			files: []string{"hack/fake-apiserver/go.mod", "hack/fake-apiserver/go.sum"},
+			want:  false,
+		},
+		{
+			name:  "bump across the root and other modules",
+			files: []string{"go.mod", "go.sum", "api/go.mod", "test/go.mod", "test/go.sum"},
+			want:  false,
 		},
 		{
 			name:  "go version bump also touches the Makefile",
@@ -65,8 +85,8 @@ func TestOnlyGoModuleFiles(t *testing.T) {
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
-			if got := onlyGoModuleFiles(tc.files); got != tc.want {
-				t.Errorf("onlyGoModuleFiles(%v) = %v, want %v", tc.files, got, tc.want)
+			if got := onlyRootGoModuleFiles(tc.files); got != tc.want {
+				t.Errorf("onlyRootGoModuleFiles(%v) = %v, want %v", tc.files, got, tc.want)
 			}
 		})
 	}
@@ -104,7 +124,7 @@ func TestListPRFilesFollowsPages(t *testing.T) {
 	if !reflect.DeepEqual(files, want) {
 		t.Errorf("listPRFiles() = %v, want %v", files, want)
 	}
-	if onlyGoModuleFiles(files) {
+	if onlyRootGoModuleFiles(files) {
 		t.Errorf("a PR that also changes the Makefile must not be treated as a Go module bump")
 	}
 }
