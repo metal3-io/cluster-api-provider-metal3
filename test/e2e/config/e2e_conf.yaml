@@ -31,8 +31,8 @@ providers:
       new: --metrics-addr=:8080
     files:
     - sourcePath: "../data/shared/capi/v1.15/metadata.yaml"
-  - name: "v1.15.0-beta.0"
-    value: "https://github.com/kubernetes-sigs/cluster-api/releases/download/v1.15.0-beta.0/core-components.yaml"
+  - name: "v1.15.0-rc.1"
+    value: "https://github.com/kubernetes-sigs/cluster-api/releases/download/v1.15.0-rc.1/core-components.yaml"
     type: "url"
     contract: v1beta2
     replacements:
@@ -79,8 +79,8 @@ providers:
       new: --metrics-addr=:8080
     files:
     - sourcePath: "../data/shared/capi/v1.15/metadata.yaml"
-  - name: "v1.15.0-beta.0"
-    value: "https://github.com/kubernetes-sigs/cluster-api/releases/download/v1.15.0-beta.0/bootstrap-components.yaml"
+  - name: "v1.15.0-rc.1"
+    value: "https://github.com/kubernetes-sigs/cluster-api/releases/download/v1.15.0-rc.1/bootstrap-components.yaml"
     type: "url"
     contract: v1beta2
     replacements:
@@ -127,8 +127,8 @@ providers:
       new: --metrics-addr=:8080
     files:
     - sourcePath: "../data/shared/capi/v1.15/metadata.yaml"
-  - name: "v1.15.0-beta.0"
-    value: "https://github.com/kubernetes-sigs/cluster-api/releases/download/v1.15.0-beta.0/control-plane-components.yaml"
+  - name: "v1.15.0-rc.1"
+    value: "https://github.com/kubernetes-sigs/cluster-api/releases/download/v1.15.0-rc.1/control-plane-components.yaml"
     type: "url"
     contract: v1beta2
     replacements:

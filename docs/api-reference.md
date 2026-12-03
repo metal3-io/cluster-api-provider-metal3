@@ -1345,6 +1345,20 @@ Known condition types are Ready, AssociateBareMetalHost, AssociateMetal3MachineM
         </td>
         <td>false</td>
       </tr><tr>
+        <td><b>failureDomain</b></td>
+        <td>string</td>
+        <td>
+          failureDomain is the failure domain of the BareMetalHost this
+Metal3Machine is associated with, taken from the host's
+infrastructure.cluster.x-k8s.io/failure-domain label and refreshed
+whenever the Metal3Machine is updated from its host. It is empty while
+no host is associated or when the host carries no such label, and it
+can differ from spec.failureDomain when the machine fell back to a host
+outside its assigned failure domain.
+NOTE: this field is part of the Cluster API contract and is surfaced on Machine.status.failureDomain.<br/>
+        </td>
+        <td>false</td>
+      </tr><tr>
         <td><b><a href="#metal3machinestatusinitialization">initialization</a></b></td>
         <td>object</td>
         <td>

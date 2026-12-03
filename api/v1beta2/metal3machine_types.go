@@ -223,6 +223,19 @@ type Metal3MachineStatus struct {
 	// +kubebuilder:validation:MaxItems=32
 	Addresses []clusterv1.MachineAddress `json:"addresses,omitempty"`
 
+	// failureDomain is the failure domain of the BareMetalHost this
+	// Metal3Machine is associated with, taken from the host's
+	// infrastructure.cluster.x-k8s.io/failure-domain label and refreshed
+	// whenever the Metal3Machine is updated from its host. It is empty while
+	// no host is associated or when the host carries no such label, and it
+	// can differ from spec.failureDomain when the machine fell back to a host
+	// outside its assigned failure domain.
+	// NOTE: this field is part of the Cluster API contract and is surfaced on Machine.status.failureDomain.
+	// +optional
+	// +kubebuilder:validation:MinLength=1
+	// +kubebuilder:validation:MaxLength=256
+	FailureDomain string `json:"failureDomain,omitempty"`
+
 	// initialization provides observations of the Metal3Machine initialization process.
 	// NOTE: Fields in this struct are part of the Cluster API contract and are used to orchestrate initial Machine provisioning.
 	// +optional
