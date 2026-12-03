@@ -58,9 +58,10 @@ fails on any diff.
   up; for a targeted `go test`, export the `KUBEBUILDER_ASSETS` path that
   `make setup-envtest` prints.
 - Never hand-edit generated output (`zz_generated.*.go`, including the
-  mocks, and the controller-gen CRD, RBAC and webhook manifests under
-  `config/`). Change the source and run `make generate`. The `generate`
-  CI job fails on any diff.
+  mocks, the controller-gen CRD, RBAC and webhook manifests under
+  `config/`, and the crdoc API reference in `docs/api-reference.md`).
+  Change the source and run `make generate`. The `generate` CI job fails
+  on any diff.
 - Do not touch `releasenotes/` outside a release PR. `make release-notes`
   generates them from PR titles; only release PRs curate them by hand
   ([docs/releasing.md](docs/releasing.md)).
