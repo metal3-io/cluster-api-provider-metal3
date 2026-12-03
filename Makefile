@@ -151,7 +151,10 @@ unit: $(SETUP_ENVTEST) ## Run unit test
 	cd $(WEBHOOKS_DIR) && \
 	$(GO) test ./... \
 		$(GO_TEST_FLAGS) \
-		-coverprofile ./cover.out
+		-coverprofile ./cover.out && \
+	cd $(ROOT_DIR)/$(TOOLS_DIR) && \
+	$(GO) test -tags tools ./release/... \
+		$(GO_TEST_FLAGS)
 
 unit-cover: unit
 	$(GO) tool cover -func=./api/cover.out

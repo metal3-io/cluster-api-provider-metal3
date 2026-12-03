@@ -80,7 +80,10 @@ This makes sure that all the tags are accessible.
      `releasenotes/<RELEASE_TAG>.md` .
    - Dependabot PRs, PRs labeled `dependencies`, `kind/dependencies`, or
      `area/dependency`, and dependency bump/uplift PRs are omitted from the
-     main change list.
+     main change list when they only change the root `go.mod`/`go.sum`, which
+     the Dependencies section covers. Other bumps, such as other Go modules
+     (`test/`, `hack/tools/`, ...), the Go version, GitHub Actions or container
+     images, stay in the list.
    - Like Cluster API, a later **Dependencies** section lists net Go module
      changes under **Added**, **Changed**, and **Removed**, with version links
      where available. It compares the previous release with the same commit
