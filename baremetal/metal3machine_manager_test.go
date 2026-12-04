@@ -22,6 +22,7 @@ import (
 	"errors"
 	"fmt"
 	"log"
+	"time"
 
 	"github.com/go-logr/logr"
 	bmov1alpha1 "github.com/metal3-io/baremetal-operator/apis/metal3.io/v1alpha1"
@@ -689,6 +690,19 @@ var _ = Describe("Metal3Machine manager", func() {
 				},
 			},
 		}
+		hostWithDeletionTimestamp := bmov1alpha1.BareMetalHost{
+			ObjectMeta: metav1.ObjectMeta{
+				Name:              "hostWithDeletionTimestamp",
+				Namespace:         namespaceName,
+				Finalizers:        []string{"test.finalizer"},
+				DeletionTimestamp: ptr.To(metav1.Now()),
+			},
+			Status: bmov1alpha1.BareMetalHostStatus{
+				Provisioning: bmov1alpha1.ProvisionStatus{
+					State: bmov1alpha1.StateAvailable,
+				},
+			},
+		}
 
 		m3mconfig, infrastructureRef := newConfig("", map[string]string{},
 			[]infrav1.HostSelectorRequirement{}, "",
@@ -728,6 +742,9 @@ var _ = Describe("Metal3Machine manager", func() {
 			Hosts               *bmov1alpha1.BareMetalHostList
 			M3Machine           *infrav1.Metal3Machine
 			ExpectedHostName    string
+			ExpectedReason      string
+			ExpectError         bool
+			ExpectRequeue       bool
 			FallbackDisabled    bool
 			FailureDomainMapped bool
 		}
@@ -755,16 +772,26 @@ var _ = Describe("Metal3Machine manager", func() {
 				Expect(err).NotTo(HaveOccurred())
 				machineMgr.SetFailureDomainMapped(tc.FailureDomainMapped)
 
-				result, _, _, err := machineMgr.chooseHost(context.TODO())
+				result, reason, err := machineMgr.chooseHost(context.TODO())
+				if tc.ExpectError {
+					Expect(err).To(HaveOccurred())
+					if tc.ExpectRequeue {
+						Expect(err).To(BeAssignableToTypeOf(ReconcileError{}))
+					}
+					Expect(result).To(BeNil())
+					Expect(reason).To(Equal(tc.ExpectedReason))
+					return
+				}
 
 				if tc.ExpectedHostName == "" {
+					Expect(err).NotTo(HaveOccurred())
 					Expect(result).To(BeNil())
+					Expect(reason).To(Equal(tc.ExpectedReason))
 					return
 				}
 				Expect(err).NotTo(HaveOccurred())
-				if tc.ExpectedHostName != "" {
-					Expect(result.Name).To(Equal(tc.ExpectedHostName))
-				}
+				Expect(result.Name).To(Equal(tc.ExpectedHostName))
+				Expect(reason).To(Equal(tc.ExpectedReason))
 			},
 			Entry("Pick hostWithNodeReuseLabelSetToCP, which has a matching nodeReuseLabelName", testCaseChooseHost{
 				Machine: &clusterv1.Machine{
@@ -790,8 +817,9 @@ var _ = Describe("Metal3Machine manager", func() {
 				Hosts:            &bmov1alpha1.BareMetalHostList{Items: []bmov1alpha1.BareMetalHost{hostWithOtherConsRef, *availableHost, hostWithNodeReuseLabelSetToCP}},
 				M3Machine:        m3mconfig,
 				ExpectedHostName: hostWithNodeReuseLabelSetToCP.Name,
+				ExpectedReason:   infrav1.AssociateBareMetalHostViaNodeReuseSuccessReason,
 			}),
-			Entry("Requeu hostWithNodeReuseLabelStateNone, which has a matching nodeReuseLabelName", testCaseChooseHost{
+			Entry("Requeue hostWithNodeReuseLabelStateNone, which has a matching nodeReuseLabelName", testCaseChooseHost{
 				Machine: &clusterv1.Machine{
 					ObjectMeta: metav1.ObjectMeta{
 						Name:      machineName,
@@ -815,12 +843,16 @@ var _ = Describe("Metal3Machine manager", func() {
 				Hosts:            &bmov1alpha1.BareMetalHostList{Items: []bmov1alpha1.BareMetalHost{hostWithOtherConsRef, *availableHost, hostWithNodeReuseLabelStateNone}},
 				M3Machine:        m3mconfig,
 				ExpectedHostName: "",
+				ExpectedReason:   "",
+				ExpectError:      true,
+				ExpectRequeue:    true,
 			}),
 			Entry("Pick availableHost which lacks ConsumerRef", testCaseChooseHost{
 				Machine:          newMachine(machineName, infrastructureRef),
 				Hosts:            &bmov1alpha1.BareMetalHostList{Items: []bmov1alpha1.BareMetalHost{hostWithOtherConsRef, *availableHost}},
 				M3Machine:        m3mconfig,
 				ExpectedHostName: availableHost.Name,
+				ExpectedReason:   infrav1.AssociateBareMetalHostSuccessReason,
 			}),
 			Entry("Ignore discoveredHost and pick availableHost, which lacks a ConsumerRef",
 				testCaseChooseHost{
@@ -828,6 +860,7 @@ var _ = Describe("Metal3Machine manager", func() {
 					Hosts:            &bmov1alpha1.BareMetalHostList{Items: []bmov1alpha1.BareMetalHost{discoveredHost, hostWithOtherConsRef, *availableHost}},
 					M3Machine:        m3mconfig,
 					ExpectedHostName: availableHost.Name,
+					ExpectedReason:   infrav1.AssociateBareMetalHostSuccessReason,
 				},
 			),
 			Entry("Ignore hostWithUnhealthyAnnotation and pick availableHost, which lacks a ConsumerRef",
@@ -836,6 +869,7 @@ var _ = Describe("Metal3Machine manager", func() {
 					Hosts:            &bmov1alpha1.BareMetalHostList{Items: []bmov1alpha1.BareMetalHost{hostWithUnhealthyAnnotation, hostWithOtherConsRef, *availableHost}},
 					M3Machine:        m3mconfig,
 					ExpectedHostName: availableHost.Name,
+					ExpectedReason:   infrav1.AssociateBareMetalHostSuccessReason,
 				},
 			),
 			Entry("Ignore hostWithUnhealthyAnnotationDeprecated and pick availableHost, which lacks a ConsumerRef",
@@ -844,6 +878,7 @@ var _ = Describe("Metal3Machine manager", func() {
 					Hosts:            &bmov1alpha1.BareMetalHostList{Items: []bmov1alpha1.BareMetalHost{hostWithUnhealthyAnnotationDeprecated, hostWithOtherConsRef, *availableHost}},
 					M3Machine:        m3mconfig,
 					ExpectedHostName: availableHost.Name,
+					ExpectedReason:   infrav1.AssociateBareMetalHostSuccessReason,
 				},
 			),
 			Entry("Ignore hostWithPausedAnnotation and pick availableHost, which lacks a ConsumerRef",
@@ -852,6 +887,7 @@ var _ = Describe("Metal3Machine manager", func() {
 					Hosts:            &bmov1alpha1.BareMetalHostList{Items: []bmov1alpha1.BareMetalHost{hostWithPausedAnnotation, hostWithOtherConsRef, *availableHost}},
 					M3Machine:        m3mconfig,
 					ExpectedHostName: availableHost.Name,
+					ExpectedReason:   infrav1.AssociateBareMetalHostSuccessReason,
 				},
 			),
 			Entry("Pick hostWithConRef, which has a matching ConsumerRef", testCaseChooseHost{
@@ -859,6 +895,18 @@ var _ = Describe("Metal3Machine manager", func() {
 				Hosts:            &bmov1alpha1.BareMetalHostList{Items: []bmov1alpha1.BareMetalHost{hostWithOtherConsRef, *availableHost, hostWithConRef}},
 				M3Machine:        newMetal3Machine(metal3machineName, nil, m3mSecretStatus(), nil),
 				ExpectedHostName: hostWithConRef.Name,
+				ExpectedReason:   infrav1.AssociateBareMetalHostSuccessReason,
+			}),
+			Entry("Pick host with a legacy ConsumerRef without an API version", testCaseChooseHost{
+				Machine: newMachine(machineName, infrastructureRef2),
+				Hosts: func() *bmov1alpha1.BareMetalHostList {
+					host := hostWithConRef.DeepCopy()
+					host.Spec.ConsumerRef.APIVersion = ""
+					return &bmov1alpha1.BareMetalHostList{Items: []bmov1alpha1.BareMetalHost{*availableHost, *host}}
+				}(),
+				M3Machine:        newMetal3Machine(metal3machineName, nil, m3mSecretStatus(), nil),
+				ExpectedHostName: hostWithConRef.Name,
+				ExpectedReason:   infrav1.AssociateBareMetalHostSuccessReason,
 			}),
 
 			Entry("Two hosts already taken, third is in another namespace",
@@ -867,6 +915,7 @@ var _ = Describe("Metal3Machine manager", func() {
 					Hosts:            &bmov1alpha1.BareMetalHostList{Items: []bmov1alpha1.BareMetalHost{hostWithOtherConsRef, hostWithConRef, hostInOtherNS}},
 					M3Machine:        m3mconfig,
 					ExpectedHostName: "",
+					ExpectedReason:   "",
 				}),
 
 			Entry("Choose hosts with a label, even without a label selector",
@@ -875,6 +924,7 @@ var _ = Describe("Metal3Machine manager", func() {
 					Hosts:            &bmov1alpha1.BareMetalHostList{Items: []bmov1alpha1.BareMetalHost{hostWithLabel}},
 					M3Machine:        m3mconfig,
 					ExpectedHostName: hostWithLabel.Name,
+					ExpectedReason:   infrav1.AssociateBareMetalHostSuccessReason,
 				},
 			),
 			Entry("Choose hosts with a nodeReuseLabelName set to CP, even without a label selector",
@@ -902,6 +952,7 @@ var _ = Describe("Metal3Machine manager", func() {
 					Hosts:            &bmov1alpha1.BareMetalHostList{Items: []bmov1alpha1.BareMetalHost{hostWithNodeReuseLabelSetToCP}},
 					M3Machine:        m3mconfig,
 					ExpectedHostName: hostWithNodeReuseLabelSetToCP.Name,
+					ExpectedReason:   infrav1.AssociateBareMetalHostViaNodeReuseSuccessReason,
 				},
 			),
 			Entry("Choose the host with the right label", testCaseChooseHost{
@@ -909,18 +960,21 @@ var _ = Describe("Metal3Machine manager", func() {
 				Hosts:            &bmov1alpha1.BareMetalHostList{Items: []bmov1alpha1.BareMetalHost{hostWithLabel, *availableHost}},
 				M3Machine:        m3mconfig2,
 				ExpectedHostName: hostWithLabel.Name,
+				ExpectedReason:   infrav1.AssociateBareMetalHostSuccessReason,
 			}),
 			Entry("No host that matches required label", testCaseChooseHost{
 				Machine:          newMachine(machineName, infrastructureRef3),
 				Hosts:            &bmov1alpha1.BareMetalHostList{Items: []bmov1alpha1.BareMetalHost{*availableHost, hostWithLabel}},
 				M3Machine:        m3mconfig3,
 				ExpectedHostName: "",
+				ExpectedReason:   "",
 			}),
 			Entry("Host that matches a matchExpression", testCaseChooseHost{
 				Machine:          newMachine(machineName, infrastructureRef4),
 				Hosts:            &bmov1alpha1.BareMetalHostList{Items: []bmov1alpha1.BareMetalHost{*availableHost, hostWithLabel}},
 				M3Machine:        m3mconfig4,
 				ExpectedHostName: hostWithLabel.Name,
+				ExpectedReason:   infrav1.AssociateBareMetalHostSuccessReason,
 			}),
 			Entry("No Host available that matches a matchExpression",
 				testCaseChooseHost{
@@ -928,6 +982,7 @@ var _ = Describe("Metal3Machine manager", func() {
 					Hosts:            &bmov1alpha1.BareMetalHostList{Items: []bmov1alpha1.BareMetalHost{*availableHost}},
 					M3Machine:        m3mconfig4,
 					ExpectedHostName: "",
+					ExpectedReason:   "",
 				},
 			),
 			Entry("No host chosen, invalid match expression", testCaseChooseHost{
@@ -935,24 +990,36 @@ var _ = Describe("Metal3Machine manager", func() {
 				Hosts:            &bmov1alpha1.BareMetalHostList{Items: []bmov1alpha1.BareMetalHost{*availableHost, hostWithLabel, hostWithOtherConsRef}},
 				M3Machine:        m3mconfig5,
 				ExpectedHostName: "",
+				ExpectedReason:   "",
+				ExpectError:      true,
+			}),
+			Entry("Skip host with deletion timestamp and pick available host", testCaseChooseHost{
+				Machine:          newMachine(machineName, infrastructureRef),
+				Hosts:            &bmov1alpha1.BareMetalHostList{Items: []bmov1alpha1.BareMetalHost{hostWithDeletionTimestamp, *availableHost}},
+				M3Machine:        m3mconfig,
+				ExpectedHostName: availableHost.Name,
+				ExpectedReason:   infrav1.AssociateBareMetalHostSuccessReason,
 			}),
 			Entry("Choose a host in Failure Domain", testCaseChooseHost{
 				Machine:          newMachine(machineName, infrastructureRef6),
 				Hosts:            &bmov1alpha1.BareMetalHostList{Items: []bmov1alpha1.BareMetalHost{*availableHost, hostWithLabel, hostWithOtherConsRef, hostWithFailureDomainLabel}},
 				M3Machine:        m3mconfig6,
 				ExpectedHostName: hostWithFailureDomainLabel.Name,
+				ExpectedReason:   infrav1.AssociateBareMetalHostSuccessReason,
 			}),
 			Entry("Choose available host, when hosts in FailureDomain not available", testCaseChooseHost{
 				Machine:          newMachine(machineName, infrastructureRef6),
 				Hosts:            &bmov1alpha1.BareMetalHostList{Items: []bmov1alpha1.BareMetalHost{*availableHost, hostWithOtherConsRef, hostWithNodeReuseLabelSetToCP}},
 				M3Machine:        m3mconfig6,
 				ExpectedHostName: availableHost.Name,
+				ExpectedReason:   infrav1.AssociateBareMetalHostSuccessReason,
 			}),
 			Entry("No host chosen, when hosts in FailureDomain not available and fallback disabled", testCaseChooseHost{
 				Machine:          newMachine(machineName, infrastructureRef6),
 				Hosts:            &bmov1alpha1.BareMetalHostList{Items: []bmov1alpha1.BareMetalHost{*availableHost, hostWithOtherConsRef, hostWithNodeReuseLabelSetToCP}},
 				M3Machine:        m3mconfig6,
 				ExpectedHostName: "",
+				ExpectedReason:   "",
 				FallbackDisabled: true,
 			}),
 			Entry("Choose a host in Failure Domain, when fallback disabled", testCaseChooseHost{
@@ -960,6 +1027,7 @@ var _ = Describe("Metal3Machine manager", func() {
 				Hosts:            &bmov1alpha1.BareMetalHostList{Items: []bmov1alpha1.BareMetalHost{*availableHost, hostWithLabel, hostWithOtherConsRef, hostWithFailureDomainLabel}},
 				M3Machine:        m3mconfig6,
 				ExpectedHostName: hostWithFailureDomainLabel.Name,
+				ExpectedReason:   infrav1.AssociateBareMetalHostSuccessReason,
 				FallbackDisabled: true,
 			}),
 			Entry("No host chosen, when hosts in FailureDomain not available, fallback enabled but machine has FD-mapped dataTemplate", testCaseChooseHost{
@@ -967,6 +1035,7 @@ var _ = Describe("Metal3Machine manager", func() {
 				Hosts:               &bmov1alpha1.BareMetalHostList{Items: []bmov1alpha1.BareMetalHost{*availableHost, hostWithOtherConsRef, hostWithNodeReuseLabelSetToCP}},
 				M3Machine:           m3mconfig6,
 				ExpectedHostName:    "",
+				ExpectedReason:      "",
 				FailureDomainMapped: true,
 			}),
 			Entry("Choose a host in Failure Domain, when machine has FD-mapped dataTemplate", testCaseChooseHost{
@@ -974,6 +1043,7 @@ var _ = Describe("Metal3Machine manager", func() {
 				Hosts:               &bmov1alpha1.BareMetalHostList{Items: []bmov1alpha1.BareMetalHost{*availableHost, hostWithLabel, hostWithOtherConsRef, hostWithFailureDomainLabel}},
 				M3Machine:           m3mconfig6,
 				ExpectedHostName:    hostWithFailureDomainLabel.Name,
+				ExpectedReason:      infrav1.AssociateBareMetalHostSuccessReason,
 				FailureDomainMapped: true,
 			}),
 			Entry("No host chosen, when NodeReuse host is not in Failure Domain and fallback disabled", testCaseChooseHost{
@@ -999,6 +1069,7 @@ var _ = Describe("Metal3Machine manager", func() {
 				Hosts:            &bmov1alpha1.BareMetalHostList{Items: []bmov1alpha1.BareMetalHost{*availableHost, hostWithLabel, hostWithFailureDomainLabel, hostWithNodeReuseLabelSetToCP}},
 				M3Machine:        m3mconfig6,
 				ExpectedHostName: "",
+				ExpectedReason:   "",
 				FallbackDisabled: true,
 			}),
 			Entry("Choose NodeReuse host in Failure Domain even when a later NodeReuse host is outside it, fallback disabled", testCaseChooseHost{
@@ -1024,6 +1095,7 @@ var _ = Describe("Metal3Machine manager", func() {
 				Hosts:            &bmov1alpha1.BareMetalHostList{Items: []bmov1alpha1.BareMetalHost{*availableHost, hostWithNodeReuseLabelSetToCPinFailureDomain, hostWithNodeReuseLabelSetToCP}},
 				M3Machine:        m3mconfig6,
 				ExpectedHostName: hostWithNodeReuseLabelSetToCPinFailureDomain.Name,
+				ExpectedReason:   infrav1.AssociateBareMetalHostViaNodeReuseSuccessReason,
 				FallbackDisabled: true,
 			}),
 			Entry("Choose a host in Failure Domain, when NodeReuse is set", testCaseChooseHost{
@@ -1050,6 +1122,7 @@ var _ = Describe("Metal3Machine manager", func() {
 				Hosts:            &bmov1alpha1.BareMetalHostList{Items: []bmov1alpha1.BareMetalHost{*availableHost, hostWithLabel, hostWithFailureDomainLabel, hostWithNodeReuseLabelSetToCPinFailureDomain}},
 				M3Machine:        m3mconfig6,
 				ExpectedHostName: hostWithNodeReuseLabelSetToCPinFailureDomain.Name,
+				ExpectedReason:   infrav1.AssociateBareMetalHostViaNodeReuseSuccessReason,
 			}),
 			Entry("Choose host is not in Failure Domain, when NodeReuse is set", testCaseChooseHost{
 				Machine: &clusterv1.Machine{
@@ -1075,6 +1148,7 @@ var _ = Describe("Metal3Machine manager", func() {
 				Hosts:            &bmov1alpha1.BareMetalHostList{Items: []bmov1alpha1.BareMetalHost{*availableHost, hostWithLabel, hostWithFailureDomainLabel, hostWithNodeReuseLabelSetToCP}},
 				M3Machine:        m3mconfig6,
 				ExpectedHostName: hostWithNodeReuseLabelSetToCP.Name,
+				ExpectedReason:   infrav1.AssociateBareMetalHostViaNodeReuseSuccessReason,
 			}),
 		)
 	})
@@ -1859,6 +1933,119 @@ var _ = Describe("Metal3Machine manager", func() {
 		}),
 	)
 
+	DescribeTable("Pause annotations respect host ownership",
+		func(ref *corev1.ObjectReference, annotations map[string]string, remove, expectChange bool) {
+			host := &bmov1alpha1.BareMetalHost{
+				ObjectMeta: metav1.ObjectMeta{
+					Name:        baremetalhostName,
+					Namespace:   namespaceName,
+					Labels:      map[string]string{clusterv1.ClusterNameLabel: clusterName},
+					Annotations: annotations,
+				},
+				Spec: bmov1alpha1.BareMetalHostSpec{ConsumerRef: ref},
+			}
+			machine := newMetal3Machine(metal3machineName, nil, nil, m3mObjectMetaWithValidAnnotations())
+			fakeClient := fake.NewClientBuilder().WithScheme(setupSchemeMm()).WithObjects(host, machine).Build()
+			manager, err := NewMachineManager(fakeClient, newCluster(clusterName), nil, nil, machine, logr.Discard())
+			Expect(err).NotTo(HaveOccurred())
+			before := &bmov1alpha1.BareMetalHost{}
+			Expect(fakeClient.Get(context.TODO(), client.ObjectKeyFromObject(host), before)).To(Succeed())
+
+			if remove {
+				err = manager.RemovePauseAnnotation(context.TODO())
+			} else {
+				err = manager.SetPauseAnnotation(context.TODO())
+			}
+			Expect(err).NotTo(HaveOccurred())
+			savedHost := &bmov1alpha1.BareMetalHost{}
+			Expect(fakeClient.Get(context.TODO(), client.ObjectKeyFromObject(host), savedHost)).To(Succeed())
+			if expectChange {
+				_, paused := savedHost.Annotations[bmov1alpha1.PausedAnnotation]
+				Expect(paused).To(Equal(!remove))
+			} else {
+				Expect(savedHost).To(Equal(before))
+			}
+		},
+		Entry("does not pause a foreign host", consumerRefSome(), nil, false, false),
+		Entry("does not pause a host with a foreign API group", func() *corev1.ObjectReference {
+			ref := consumerRef()
+			ref.APIVersion = "foreign.example/v1"
+			return ref
+		}(), nil, false, false),
+		Entry("does not pause an unclaimed host", nil, nil, false, false),
+		Entry("does not alter block-move on an already paused foreign host", consumerRefSome(),
+			map[string]string{bmov1alpha1.PausedAnnotation: PausedAnnotationKey, BlockMoveAnnotation: ""}, false, false),
+		Entry("does not unpause a foreign host even with the same cluster label", consumerRefSome(),
+			map[string]string{bmov1alpha1.PausedAnnotation: PausedAnnotationKey}, true, false),
+		Entry("does not unpause an unclaimed host", nil,
+			map[string]string{bmov1alpha1.PausedAnnotation: PausedAnnotationKey}, true, false),
+		Entry("pauses a legacy owned host", func() *corev1.ObjectReference {
+			ref := consumerRef()
+			ref.APIVersion = ""
+			return ref
+		}(), nil, false, true),
+		Entry("unpauses a legacy owned host", func() *corev1.ObjectReference {
+			ref := consumerRef()
+			ref.APIVersion = ""
+			return ref
+		}(), map[string]string{bmov1alpha1.PausedAnnotation: PausedAnnotationKey}, true, true),
+	)
+
+	DescribeTable("Pause annotations reject concurrent host claims",
+		func(remove bool, claimOnPatch int) {
+			annotations := map[string]string{}
+			if remove {
+				annotations[bmov1alpha1.PausedAnnotation] = PausedAnnotationKey
+			}
+			host := &bmov1alpha1.BareMetalHost{
+				ObjectMeta: metav1.ObjectMeta{
+					Name:        baremetalhostName,
+					Namespace:   namespaceName,
+					Labels:      map[string]string{clusterv1.ClusterNameLabel: clusterName},
+					Annotations: annotations,
+				},
+				Spec: bmov1alpha1.BareMetalHostSpec{ConsumerRef: consumerRef()},
+			}
+			machine := newMetal3Machine(metal3machineName, nil, nil, m3mObjectMetaWithValidAnnotations())
+			patchCount := 0
+			var claimedHost *bmov1alpha1.BareMetalHost
+			fakeClient := fake.NewClientBuilder().WithScheme(setupSchemeMm()).WithObjects(host, machine).
+				WithInterceptorFuncs(interceptor.Funcs{
+					Patch: func(ctx context.Context, c client.WithWatch, obj client.Object, patch client.Patch, opts ...client.PatchOption) error {
+						patchCount++
+						if patchCount == claimOnPatch {
+							claimedHost = &bmov1alpha1.BareMetalHost{}
+							if err := c.Get(ctx, client.ObjectKeyFromObject(host), claimedHost); err != nil {
+								return err
+							}
+							claimedHost.Spec.ConsumerRef = consumerRefSome()
+							if err := c.Update(ctx, claimedHost); err != nil {
+								return err
+							}
+						}
+						return c.Patch(ctx, obj, patch, opts...)
+					},
+				}).Build()
+			manager, err := NewMachineManager(fakeClient, newCluster(clusterName), nil, nil, machine, logr.Discard())
+			Expect(err).NotTo(HaveOccurred())
+
+			if remove {
+				err = manager.RemovePauseAnnotation(context.TODO())
+			} else {
+				err = manager.SetPauseAnnotation(context.TODO())
+			}
+			Expect(apierrors.IsConflict(err)).To(BeTrue())
+			Expect(claimedHost).NotTo(BeNil())
+			savedHost := &bmov1alpha1.BareMetalHost{}
+			Expect(fakeClient.Get(context.TODO(), client.ObjectKeyFromObject(host), savedHost)).To(Succeed())
+			Expect(savedHost).To(Equal(claimedHost))
+		},
+		Entry("claim before setting block-move", false, 1),
+		Entry("claim between block-move and pause", false, 2),
+		Entry("claim before removing block-move", false, 3),
+		Entry("claim before removing pause", true, 1),
+	)
+
 	type testCaseSetHostSpec struct {
 		UserDataNamespace           string
 		UseCustomDeploy             *bmov1alpha1.CustomDeploy
@@ -2054,6 +2241,7 @@ var _ = Describe("Metal3Machine manager", func() {
 			)
 			Expect(err).NotTo(HaveOccurred())
 
+			m3mconfig.APIVersion = ""
 			err = machineMgr.setHostConsumerRef(context.TODO(), tc.Host)
 			Expect(err).NotTo(HaveOccurred())
 
@@ -2063,6 +2251,7 @@ var _ = Describe("Metal3Machine manager", func() {
 			Expect(tc.Host.Spec.ConsumerRef.Namespace).
 				To(Equal(m3mconfig.Namespace))
 			Expect(tc.Host.Spec.ConsumerRef.Kind).To(Equal(metal3MachineKind))
+			Expect(tc.Host.Spec.ConsumerRef.APIVersion).To(Equal(infrav1.GroupVersion.String()))
 
 			if tc.expectNodeReuseLabelDeleted {
 				Expect(tc.Host.Labels[nodeReuseLabelName]).To(Equal(""))
@@ -4524,6 +4713,18 @@ var _ = Describe("Metal3Machine manager", func() {
 				ExpectRequeue: true,
 			},
 		),
+		Entry("Associate machine, annotated host claimed by another consumer, requeue",
+			testCaseAssociate{
+				Machine: newMachine("", nil),
+				M3Machine: newMetal3Machine(metal3machineName, m3mSpecAll(), nil,
+					m3mObjectMetaWithValidAnnotations(),
+				),
+				Host: newBareMetalHost(baremetalhostName, bmhSpecSomeImg(), bmov1alpha1.StateNone, nil,
+					false, "metadata", false, "", false,
+				),
+				ExpectRequeue: true,
+			},
+		),
 		Entry("Associate machine, host nil, Metal3 machine spec set, requeue",
 			testCaseAssociate{
 				Machine: newMachine("myUniqueMachine", nil),
@@ -4665,6 +4866,96 @@ var _ = Describe("Metal3Machine manager", func() {
 		),
 	)
 
+	DescribeTable("Reject concurrent BareMetalHost claims",
+		func(hostSpec *bmov1alpha1.BareMetalHostSpec, annotated bool, expectedRequeue time.Duration,
+			run func(context.Context, *MachineManager) error) {
+			ctx := context.TODO()
+			host := newBareMetalHost(baremetalhostName, hostSpec,
+				bmov1alpha1.StateAvailable, &bmov1alpha1.BareMetalHostStatus{}, false, "metadata", false, "", false)
+			m3Machine := newMetal3Machine(metal3machineName, nil, nil, m3mObjectMetaWithValidAnnotations())
+			machine := newMachine(machineName, nil)
+			if !annotated {
+				delete(m3Machine.Annotations, HostAnnotation)
+			}
+			competingConsumer := consumerRef()
+			competingConsumer.Name = "another-machine"
+			claimInjected := false
+			claimHost := func(ctx context.Context, c client.WithWatch) error {
+				if claimInjected {
+					return nil
+				}
+				currentHost := &bmov1alpha1.BareMetalHost{}
+				if err := c.Get(ctx, client.ObjectKeyFromObject(host), currentHost); err != nil {
+					return err
+				}
+				currentHost.Spec.ConsumerRef = competingConsumer.DeepCopy()
+				if err := c.Update(ctx, currentHost); err != nil {
+					return err
+				}
+				claimInjected = true
+				return nil
+			}
+			var hostPatchTypes []types.PatchType
+			fakeClient := fake.NewClientBuilder().WithScheme(setupSchemeMm()).
+				WithObjects(host, m3Machine, machine).WithInterceptorFuncs(interceptor.Funcs{
+				Get: func(ctx context.Context, c client.WithWatch, key client.ObjectKey, obj client.Object, opts ...client.GetOption) error {
+					if err := c.Get(ctx, key, obj, opts...); err != nil {
+						return err
+					}
+					if _, ok := obj.(*bmov1alpha1.BareMetalHost); ok && annotated {
+						return claimHost(ctx, c)
+					}
+					return nil
+				},
+				List: func(ctx context.Context, c client.WithWatch, list client.ObjectList, opts ...client.ListOption) error {
+					if err := c.List(ctx, list, opts...); err != nil {
+						return err
+					}
+					if _, ok := list.(*bmov1alpha1.BareMetalHostList); ok && !annotated {
+						return claimHost(ctx, c)
+					}
+					return nil
+				},
+				Patch: func(ctx context.Context, c client.WithWatch, obj client.Object, patch client.Patch, opts ...client.PatchOption) error {
+					if _, ok := obj.(*bmov1alpha1.BareMetalHost); ok {
+						hostPatchTypes = append(hostPatchTypes, patch.Type())
+					}
+					return c.Patch(ctx, obj, patch, opts...)
+				},
+			}).Build()
+			machineMgr, err := NewMachineManager(fakeClient, nil, nil, machine, m3Machine, logr.Discard())
+			Expect(err).NotTo(HaveOccurred())
+
+			err = run(ctx, machineMgr)
+			Expect(claimInjected).To(BeTrue())
+			// A merge patch keeps host fields unknown to the vendored API.
+			Expect(hostPatchTypes).To(Equal([]types.PatchType{types.MergePatchType}))
+			var reconcileError ReconcileError
+			Expect(errors.As(err, &reconcileError)).To(BeTrue())
+			Expect(reconcileError.IsTransient()).To(BeTrue())
+			Expect(reconcileError.GetRequeueAfter()).To(Equal(expectedRequeue))
+			Expect(apierrors.IsConflict(err)).To(BeTrue())
+			savedHost := &bmov1alpha1.BareMetalHost{}
+			Expect(fakeClient.Get(ctx, client.ObjectKeyFromObject(host), savedHost)).To(Succeed())
+			Expect(savedHost.Spec.ConsumerRef).To(Equal(competingConsumer))
+		},
+		Entry("Associate preserves a claim made after listing available hosts",
+			&bmov1alpha1.BareMetalHostSpec{}, false, requeueAfter,
+			func(ctx context.Context, m *MachineManager) error {
+				_, err := m.Associate(ctx)
+				return err
+			}),
+		Entry("Update preserves a claim made after reading the annotated host",
+			&bmov1alpha1.BareMetalHostSpec{}, true, requeueAfter,
+			func(ctx context.Context, m *MachineManager) error { return m.Update(ctx) }),
+		Entry("Delete preserves a claim made after reading the host to deprovision",
+			bmhSpec(), true, time.Duration(0),
+			func(ctx context.Context, m *MachineManager) error { return m.Delete(ctx) }),
+		Entry("Delete preserves a claim made after reading the host to release",
+			bmhSpecNoImg(), true, time.Duration(0),
+			func(ctx context.Context, m *MachineManager) error { return m.Delete(ctx) }),
+	)
+
 	type testCaseUpdate struct {
 		Machine               *clusterv1.Machine
 		Host                  *bmov1alpha1.BareMetalHost
@@ -4672,6 +4963,27 @@ var _ = Describe("Metal3Machine manager", func() {
 		ExpectError           bool
 		ExpectedFailureDomain string
 	}
+
+	DescribeTable("Test consumer reference matching",
+		func(apiVersion, name, namespace, kind string, matches bool) {
+			ref := &corev1.ObjectReference{
+				APIVersion: apiVersion,
+				Name:       name,
+				Namespace:  namespace,
+				Kind:       kind,
+			}
+			machine := newMetal3Machine(metal3machineName, nil, nil, nil)
+			Expect(consumerRefMatches(ref, machine)).To(Equal(matches))
+		},
+		Entry("accepts a legacy empty version", "", metal3machineName, namespaceName, metal3MachineKind, true),
+		Entry("accepts a different version of the same group", infrav1.GroupVersion.Group+"/v1beta1", metal3machineName, namespaceName, metal3MachineKind, true),
+		Entry("rejects a foreign group", "foreign.example/v1", metal3machineName, namespaceName, metal3MachineKind, false),
+		Entry("rejects a core API version", "v1", metal3machineName, namespaceName, metal3MachineKind, false),
+		Entry("rejects a malformed version", "foreign/v1/extra", metal3machineName, namespaceName, metal3MachineKind, false),
+		Entry("rejects a different name with an empty version", "", "another-machine", namespaceName, metal3MachineKind, false),
+		Entry("rejects a different namespace with an empty version", "", metal3machineName, "another-namespace", metal3MachineKind, false),
+		Entry("rejects a different kind with an empty version", "", metal3machineName, namespaceName, "Machine", false),
+	)
 
 	DescribeTable("Test Update function",
 		func(tc testCaseUpdate) {
@@ -4695,6 +5007,16 @@ var _ = Describe("Metal3Machine manager", func() {
 				Expect(err).NotTo(HaveOccurred())
 			}
 			Expect(tc.M3Machine.Status.FailureDomain).To(Equal(tc.ExpectedFailureDomain))
+			Expect(tc.M3Machine.Annotations).To(HaveKeyWithValue(HostAnnotation, namespaceName+"/"+baremetalhostName))
+			if tc.ExpectError {
+				savedHost := &bmov1alpha1.BareMetalHost{}
+				Expect(fakeClient.Get(context.TODO(), client.ObjectKeyFromObject(tc.Host), savedHost)).To(Succeed())
+				Expect(savedHost).To(Equal(tc.Host))
+			} else {
+				savedHost := &bmov1alpha1.BareMetalHost{}
+				Expect(fakeClient.Get(context.TODO(), client.ObjectKeyFromObject(tc.Host), savedHost)).To(Succeed())
+				Expect(savedHost.Spec.ConsumerRef).To(Equal(consumerRef()))
+			}
 		},
 		Entry("Update machine", testCaseUpdate{
 			Machine: newMachine(machineName, nil),
@@ -4713,6 +5035,45 @@ var _ = Describe("Metal3Machine manager", func() {
 				m3mObjectMetaWithValidAnnotations(),
 			),
 			Host:        newBareMetalHost(baremetalhostName, nil, bmov1alpha1.StateNone, nil, false, "metadata", false, "", false),
+			ExpectError: true,
+		}),
+		Entry("Update machine, matching consumer reference", testCaseUpdate{
+			Machine: newMachine(machineName, nil),
+			M3Machine: newMetal3Machine(metal3machineName, nil, nil,
+				m3mObjectMetaWithValidAnnotations(),
+			),
+			Host: newBareMetalHost(baremetalhostName, bmhSpecNoImg(), bmov1alpha1.StateNone, nil, false, "metadata", false, "", false),
+		}),
+		Entry("Update machine repairs legacy consumer reference without an API version", testCaseUpdate{
+			Machine: newMachine(machineName, nil),
+			M3Machine: newMetal3Machine(metal3machineName, nil, nil,
+				m3mObjectMetaWithValidAnnotations(),
+			),
+			Host: func() *bmov1alpha1.BareMetalHost {
+				host := newBareMetalHost(baremetalhostName, bmhSpecNoImg(), bmov1alpha1.StateNone, nil, false, "metadata", false, "", false)
+				host.Spec.ConsumerRef.APIVersion = ""
+				return host
+			}(),
+		}),
+		Entry("Update machine rejects matching consumer identity from a foreign API group", testCaseUpdate{
+			Machine: newMachine(machineName, nil),
+			M3Machine: newMetal3Machine(metal3machineName, nil, nil,
+				m3mObjectMetaWithValidAnnotations(),
+			),
+			Host: func() *bmov1alpha1.BareMetalHost {
+				host := newBareMetalHost(baremetalhostName, bmhSpecNoImg(), bmov1alpha1.StateNone, nil, false, "metadata", false, "", false)
+				host.Spec.ConsumerRef.APIVersion = "foreign.example/v1"
+				return host
+			}(),
+			ExpectError: true,
+		}),
+		Entry("Update machine, waits for annotated host claimed by another consumer", testCaseUpdate{
+			Machine: newMachine(machineName, nil),
+			M3Machine: newMetal3Machine(metal3machineName, nil,
+				&infrav1.Metal3MachineStatus{FailureDomain: "rack-1"},
+				m3mObjectMetaWithValidAnnotations(),
+			),
+			Host:        newBareMetalHost(baremetalhostName, bmhSpecSomeImg(), bmov1alpha1.StateNone, nil, false, "metadata", false, "", false),
 			ExpectError: true,
 		}),
 		Entry("Update machine, host label reported in status failureDomain", testCaseUpdate{
