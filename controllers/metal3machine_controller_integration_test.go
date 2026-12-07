@@ -191,6 +191,106 @@ func machineWithDataSecret() *clusterv1.Machine {
 
 var _ = Describe("Reconcile metal3machine", func() {
 
+	DescribeTable("Recovering stale host associations",
+		func(provisioned, claimed bool) {
+			ctx := context.TODO()
+			machine := machineWithDataSecret()
+			m3Machine := newMetal3Machine(metal3machineName, m3mMetaWithAnnotation(),
+				&infrav1.Metal3MachineSpec{
+					Image: infrav1.Image{URL: "https://example.com/image.qcow2"},
+				},
+				&infrav1.Metal3MachineStatus{FailureDomain: "rack-1"}, false)
+			if provisioned {
+				machine.Status.NodeRef = clusterv1.MachineNodeReference{Name: "original-node"}
+				m3Machine.Spec.ProviderID = providerID
+				m3Machine.Status.Initialization.Provisioned = ptr.To(true)
+			}
+			availableHost := newBareMetalHost("available-host", nil,
+				&bmov1alpha1.BareMetalHostStatus{
+					Provisioning: bmov1alpha1.ProvisionStatus{State: bmov1alpha1.StateAvailable},
+				}, nil, false)
+			objects := []client.Object{
+				machine, m3Machine, availableHost,
+				newCluster(clusterName, nil, nil),
+				newMetal3Cluster(metal3ClusterName, nil, nil, nil, nil, false),
+			}
+			var claimedHost *bmov1alpha1.BareMetalHost
+			if claimed {
+				claimedHost = newBareMetalHost(baremetalhostName,
+					&bmov1alpha1.BareMetalHostSpec{
+						ConsumerRef: &corev1.ObjectReference{
+							Name: "another-machine", Namespace: namespaceName,
+							Kind: metal3MachineKind, APIVersion: infrav1.GroupVersion.String(),
+						},
+					}, &bmov1alpha1.BareMetalHostStatus{
+						Provisioning: bmov1alpha1.ProvisionStatus{State: bmov1alpha1.StateAvailable},
+					}, nil, false)
+				objects = append(objects, claimedHost)
+			}
+			fakeClient := fake.NewClientBuilder().WithScheme(setupScheme()).
+				WithObjects(objects...).WithStatusSubresource(objects...).Build()
+			r := &Metal3MachineReconciler{
+				Client: fakeClient, ManagerFactory: baremetal.NewManagerFactory(fakeClient),
+				Log: logr.Discard(),
+			}
+			req := reconcile.Request{NamespacedName: types.NamespacedName{
+				Name: metal3machineName, Namespace: namespaceName,
+			}}
+
+			for range 2 {
+				result, err := r.Reconcile(ctx, req)
+				Expect(err).NotTo(HaveOccurred())
+				savedMachine := &infrav1.Metal3Machine{}
+				Expect(fakeClient.Get(ctx, *getKey(metal3machineName), savedMachine)).To(Succeed())
+				Expect(savedMachine.Status.FailureDomain).To(BeEmpty())
+				Expect(fakeClient.Get(ctx, client.ObjectKeyFromObject(availableHost), availableHost)).To(Succeed())
+				Expect(result.Requeue).To(BeTrue())
+				Expect(result.RequeueAfter).To(Equal(requeueAfter))
+				Expect(savedMachine.Annotations).To(HaveKeyWithValue(baremetal.HostAnnotation, namespaceName+"/"+baremetalhostName))
+				Expect(savedMachine.Spec.ProviderID).To(Equal(m3Machine.Spec.ProviderID))
+				Expect(ptr.Deref(savedMachine.Status.Initialization.Provisioned, false)).To(Equal(provisioned))
+				condition := conditions.Get(savedMachine, infrav1.AssociateMetal3MachineMetaDataCondition)
+				Expect(condition).NotTo(BeNil())
+				Expect(condition.Status).To(Equal(metav1.ConditionFalse))
+				Expect(availableHost.Spec.ConsumerRef).To(BeNil())
+				if claimed {
+					savedHost := &bmov1alpha1.BareMetalHost{}
+					Expect(fakeClient.Get(ctx, *getKey(baremetalhostName), savedHost)).To(Succeed())
+					Expect(savedHost.Spec).To(Equal(claimedHost.Spec))
+				}
+			}
+			originalHost := newBareMetalHost(baremetalhostName, nil,
+				&bmov1alpha1.BareMetalHostStatus{
+					Provisioning: bmov1alpha1.ProvisionStatus{State: bmov1alpha1.StateAvailable},
+				}, nil, false)
+			if claimed {
+				Expect(fakeClient.Get(ctx, *getKey(baremetalhostName), originalHost)).To(Succeed())
+				originalHost.Spec.ConsumerRef = nil
+				Expect(fakeClient.Update(ctx, originalHost)).To(Succeed())
+			} else {
+				Expect(fakeClient.Create(ctx, originalHost)).To(Succeed())
+			}
+			_, err := r.Reconcile(ctx, req)
+			Expect(err).NotTo(HaveOccurred())
+			Expect(fakeClient.Get(ctx, *getKey(baremetalhostName), originalHost)).To(Succeed())
+			Expect(originalHost.Spec.ConsumerRef).NotTo(BeNil())
+			Expect(originalHost.Spec.ConsumerRef.Name).To(Equal(metal3machineName))
+			savedMachine := &infrav1.Metal3Machine{}
+			Expect(fakeClient.Get(ctx, *getKey(metal3machineName), savedMachine)).To(Succeed())
+			Expect(savedMachine.Annotations).To(HaveKeyWithValue(baremetal.HostAnnotation, namespaceName+"/"+baremetalhostName))
+			Expect(savedMachine.Spec.ProviderID).To(Equal(m3Machine.Spec.ProviderID))
+			Expect(fakeClient.Get(ctx, client.ObjectKeyFromObject(availableHost), availableHost)).To(Succeed())
+			Expect(availableHost.Spec.ConsumerRef).To(BeNil())
+			savedOwner := &clusterv1.Machine{}
+			Expect(fakeClient.Get(ctx, *getKey(machineName), savedOwner)).To(Succeed())
+			Expect(savedOwner.Status.NodeRef).To(Equal(machine.Status.NodeRef))
+		},
+		Entry("waits for a provisioning machine's missing host", false, false),
+		Entry("waits for a provisioning machine's claimed host", false, true),
+		Entry("waits for a provisioned machine's missing host", true, false),
+		Entry("waits for a provisioned machine's claimed host", true, true),
+	)
+
 	type TestCaseReconcile struct {
 		Objects                    []client.Object
 		TargetObjects              []runtime.Object

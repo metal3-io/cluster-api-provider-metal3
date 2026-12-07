@@ -21,7 +21,6 @@ import (
 	"errors"
 	"fmt"
 	"slices"
-	"time"
 	"unicode/utf8"
 
 	// comment for go-lint.
@@ -31,10 +30,8 @@ import (
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/types"
-	kerrors "k8s.io/apimachinery/pkg/util/errors"
 	clusterv1 "sigs.k8s.io/cluster-api/api/core/v1beta2"
 	capipamv1 "sigs.k8s.io/cluster-api/api/ipam/v1beta2"
-	"sigs.k8s.io/cluster-api/util/patch"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 )
 
@@ -158,30 +155,6 @@ type NotFoundError struct {
 // Error implements the error interface.
 func (e *NotFoundError) Error() string {
 	return "Object not found"
-}
-
-func patchIfFound(ctx context.Context, helper *patch.Helper, host client.Object) error {
-	err := helper.Patch(ctx, host)
-	if err != nil {
-		notFound := true
-		var aggr kerrors.Aggregate
-		if ok := errors.As(err, &aggr); ok {
-			for _, kerr := range aggr.Errors() {
-				if !apierrors.IsNotFound(kerr) {
-					notFound = false
-				}
-				if apierrors.IsConflict(kerr) {
-					return WithTransientError(errors.New("updating object failed"), 0*time.Second)
-				}
-			}
-		} else {
-			notFound = false
-		}
-		if notFound {
-			return nil
-		}
-	}
-	return err
 }
 
 func updateObject(ctx context.Context, cl client.Client, obj client.Object) error {

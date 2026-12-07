@@ -9,6 +9,18 @@ component that implements automated health checking capability. With
 remediation strategies to remediate an unhealthy nodes while relying on Cluster
 API MHC to determine those nodes as unhealthy.
 
+### Unavailable associated BareMetalHosts
+
+If a Metal3Machine's annotated BareMetalHost is missing or claimed by another
+consumer, CAPM3 reports a transient update failure and retries the same host.
+It preserves the host annotation, ProviderID and NodeRef for both provisioning
+and provisioned machines, so an upgrade cannot silently switch to another host.
+The other consumer's host is not modified.
+
+Updates resume when the annotated host exists and is unclaimed or references
+the same Metal3Machine. If that host remains unavailable, operator intervention
+is required. This failure does not itself create a Metal3Remediation request.
+
 ## CAPI MachineHealthCheck
 
 A MachineHealthCheck is a Cluster API resource, which allows users to define

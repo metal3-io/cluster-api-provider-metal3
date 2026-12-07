@@ -30,7 +30,6 @@ import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/utils/ptr"
 	clusterv1 "sigs.k8s.io/cluster-api/api/core/v1beta2"
-	"sigs.k8s.io/cluster-api/util/patch"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 )
 
@@ -101,13 +100,6 @@ var _ = Describe("Metal3 manager utils", func() {
 		ExpectedError  bool
 	}
 
-	type testCasePatch struct {
-		TestObject     *infrav1.Metal3Machine
-		ExistingObject *infrav1.Metal3Machine
-		ExpectedError  bool
-		CreateObject   bool
-	}
-
 	var testObject = &infrav1.Metal3Machine{
 		ObjectMeta: metav1.ObjectMeta{
 			Name:      metal3machineName,
@@ -144,88 +136,6 @@ var _ = Describe("Metal3 manager utils", func() {
 			},
 		},
 	}
-
-	DescribeTable("Test patchIfFound",
-		func(tc testCasePatch) {
-			var err error
-
-			// Create the object in the API
-			if tc.CreateObject {
-				err = k8sClient.Create(context.TODO(), tc.ExistingObject)
-				Expect(err).NotTo(HaveOccurred())
-				m3m := infrav1.Metal3Machine{}
-				err = k8sClient.Get(context.TODO(),
-					client.ObjectKey{
-						Name:      tc.ExistingObject.Name,
-						Namespace: tc.ExistingObject.Namespace,
-					},
-					&m3m,
-				)
-				tc.ExistingObject = &m3m
-				Expect(err).NotTo(HaveOccurred())
-				if !tc.ExpectedError {
-					tc.TestObject.ObjectMeta = m3m.ObjectMeta
-				}
-			}
-
-			// Create the helper, and the object reference
-			obj := tc.TestObject.DeepCopy()
-			helper, err := patch.NewHelper(tc.ExistingObject, k8sClient)
-			Expect(err).NotTo(HaveOccurred())
-
-			// Run function
-			err = patchIfFound(context.TODO(), helper, tc.TestObject)
-			if tc.ExpectedError {
-				Expect(err).To(HaveOccurred())
-			} else {
-				Expect(err).NotTo(HaveOccurred())
-
-				// The object should not be modified
-				Expect(obj.Spec).To(Equal(tc.TestObject.Spec))
-				Expect(obj.Status).To(Equal(tc.TestObject.Status))
-
-				if tc.CreateObject {
-					// verify that the object was updated
-					savedObject := infrav1.Metal3Machine{}
-					err = k8sClient.Get(context.TODO(),
-						client.ObjectKey{
-							Name:      tc.TestObject.Name,
-							Namespace: tc.TestObject.Namespace,
-						},
-						&savedObject,
-					)
-					Expect(err).NotTo(HaveOccurred())
-					Expect(savedObject.Spec).To(Equal(tc.TestObject.Spec))
-					Expect(savedObject.Status).To(Equal(tc.TestObject.Status))
-					Expect(savedObject.ResourceVersion).NotTo(Equal(tc.TestObject.ResourceVersion))
-				}
-			}
-
-			// Delete the object from API
-			err = k8sClient.Delete(context.TODO(), tc.ExistingObject)
-			if err != nil {
-				Expect(apierrors.IsNotFound(err)).To(BeTrue())
-			}
-		},
-		Entry("Expect error", testCasePatch{
-			TestObject:     testObject.DeepCopy(),
-			ExistingObject: existingObject.DeepCopy(),
-			CreateObject:   true,
-			ExpectedError:  true,
-		}),
-		Entry("Object does not exist", testCasePatch{
-			TestObject:     testObject.DeepCopy(),
-			ExistingObject: existingObject.DeepCopy(),
-			ExpectedError:  false,
-			CreateObject:   false,
-		}),
-		Entry("Object exists", testCasePatch{
-			TestObject:     testObject.DeepCopy(),
-			ExistingObject: existingObject.DeepCopy(),
-			ExpectedError:  false,
-			CreateObject:   true,
-		}),
-	)
 
 	DescribeTable("Test Update",
 		func(tc testCaseUpdate) {

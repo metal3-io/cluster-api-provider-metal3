@@ -331,6 +331,15 @@ func getUnhealthyHost(ctx context.Context, m3Machine *infrav1.Metal3Machine, cl 
 	} else if err != nil {
 		return nil, err
 	}
+	// The machine's host annotation may be stale; only remediate a host
+	// this Metal3Machine owns.
+	if host.Spec.ConsumerRef == nil || !consumerRefMatches(host.Spec.ConsumerRef, m3Machine) {
+		rLog.Info("Annotated BareMetalHost is not consumed by the Metal3Machine, refusing to remediate",
+			LogFieldHost, hostName,
+			LogFieldNamespace, m3Machine.Namespace)
+		return nil, fmt.Errorf("BareMetalHost %s/%s is not consumed by Metal3Machine %s",
+			m3Machine.Namespace, hostName, m3Machine.Name)
+	}
 	return &host, nil
 }
 

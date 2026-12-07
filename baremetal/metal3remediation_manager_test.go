@@ -290,6 +290,14 @@ var _ = Describe("Metal3Remediation manager", func() {
 		func(tc testCaseGetUnhealthyHost) {
 			host := bmov1alpha1.BareMetalHost{
 				ObjectMeta: testObjectMeta(baremetalhostName, namespaceName, ""),
+				Spec: bmov1alpha1.BareMetalHostSpec{
+					ConsumerRef: &corev1.ObjectReference{
+						Name:       metal3machineName,
+						Namespace:  namespaceName,
+						Kind:       metal3MachineKind,
+						APIVersion: infrav1.GroupVersion.String(),
+					},
+				},
 			}
 			fakeClient := fake.NewClientBuilder().WithScheme(setupScheme()).WithObjects(&host).Build()
 
@@ -399,6 +407,20 @@ var _ = Describe("Metal3Remediation manager", func() {
 			},
 			ExpectPresent: false,
 		}),
+		Entry("Should not return a host consumed by another Metal3Machine", testCaseGetUnhealthyHost{
+			// The BMH consumerRef points to metal3machineName, not to this machine.
+			M3Machine: &infrav1.Metal3Machine{
+				ObjectMeta: metav1.ObjectMeta{
+					Name:            "another-machine",
+					Namespace:       namespaceName,
+					OwnerReferences: []metav1.OwnerReference{},
+					Annotations: map[string]string{
+						HostAnnotation: namespaceName + "/" + baremetalhostName,
+					},
+				},
+			},
+			ExpectPresent: false,
+		}),
 	)
 
 	type testCaseSetAnnotation struct {
@@ -440,8 +462,43 @@ var _ = Describe("Metal3Remediation manager", func() {
 					Namespace:   "myns",
 					Annotations: map[string]string{infrav1.UnhealthyAnnotation: ""},
 				},
+				Spec: bmov1alpha1.BareMetalHostSpec{
+					ConsumerRef: &corev1.ObjectReference{
+						Name:       metal3machineName,
+						Namespace:  "myns",
+						Kind:       metal3MachineKind,
+						APIVersion: infrav1.GroupVersion.String(),
+					},
+				},
 			},
 			ExpectTrue: true,
+		}),
+		Entry("Should not set the unhealthy annotation on a host consumed by another machine", testCaseSetAnnotation{
+			M3Machine: &infrav1.Metal3Machine{
+				ObjectMeta: metav1.ObjectMeta{
+					Name:            metal3machineName,
+					Namespace:       "myns",
+					OwnerReferences: []metav1.OwnerReference{},
+					Annotations: map[string]string{
+						HostAnnotation: "myns/" + baremetalhostName,
+					},
+				},
+			},
+			Host: &bmov1alpha1.BareMetalHost{
+				ObjectMeta: metav1.ObjectMeta{
+					Name:      baremetalhostName,
+					Namespace: "myns",
+				},
+				Spec: bmov1alpha1.BareMetalHostSpec{
+					ConsumerRef: &corev1.ObjectReference{
+						Name:       "another-machine",
+						Namespace:  "myns",
+						Kind:       metal3MachineKind,
+						APIVersion: infrav1.GroupVersion.String(),
+					},
+				},
+			},
+			ExpectTrue: false,
 		}),
 		Entry("Should not set the unhealthy annotation, annotation is empty", testCaseSetAnnotation{
 			M3Machine: &infrav1.Metal3Machine{
@@ -836,6 +893,14 @@ var _ = Describe("Metal3Remediation manager", func() {
 			ObjectMeta: metav1.ObjectMeta{
 				Name:      "myhost",
 				Namespace: namespaceName,
+			},
+			Spec: bmov1alpha1.BareMetalHostSpec{
+				ConsumerRef: &corev1.ObjectReference{
+					Name:       "mym3machine",
+					Namespace:  namespaceName,
+					Kind:       metal3MachineKind,
+					APIVersion: infrav1.GroupVersion.String(),
+				},
 			},
 		}
 
