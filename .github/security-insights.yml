@@ -12,8 +12,6 @@ repository:
   core-team:
   - name: adilGhaffarDev
     primary: true
-  - name: fmuyassarov
-    primary: false
   - name: kashifest
     primary: false
   - name: lentzi90
