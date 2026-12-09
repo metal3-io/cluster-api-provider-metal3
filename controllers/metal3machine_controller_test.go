@@ -51,6 +51,7 @@ type reconcileNormalTestCase struct {
 	CloudProviderEnabled            bool
 	Metal3DataClaimCreated          bool
 	SetProviderIDFromNodeLabelFails bool
+	ConvertOwnerRefFails            bool
 }
 
 func setReconcileNormalExpectations(ctrl *gomock.Controller,
@@ -62,8 +63,15 @@ func setReconcileNormalExpectations(ctrl *gomock.Controller,
 
 	// provisioned, we should only call Update, nothing else
 	m.EXPECT().IsProvisioned().Return(tc.Provisioned)
+
 	if tc.Provisioned {
 		m.EXPECT().MachineHasNodeRef().Return(tc.Provisioned)
+		if tc.ConvertOwnerRefFails {
+			m.EXPECT().ConvertOwnerRefToConsumerRef(context.TODO()).Return(errors.New("failed"))
+			m.EXPECT().Update(context.TODO()).MaxTimes(0)
+			return m
+		}
+		m.EXPECT().ConvertOwnerRefToConsumerRef(context.TODO()).Return(nil)
 		m.EXPECT().SetCondition(
 			infrav1.AssociateMetal3MachineMetaDataCondition,
 			metav1.ConditionTrue,
@@ -120,6 +128,13 @@ func setReconcileNormalExpectations(ctrl *gomock.Controller,
 	}
 
 	if tc.Annotated {
+		if tc.ConvertOwnerRefFails {
+			m.EXPECT().ConvertOwnerRefToConsumerRef(context.TODO()).Return(errors.New("failed"))
+			m.EXPECT().AssociateM3Metadata(context.TODO()).MaxTimes(0)
+			m.EXPECT().Update(context.TODO()).MaxTimes(0)
+			return m
+		}
+		m.EXPECT().ConvertOwnerRefToConsumerRef(context.TODO()).Return(nil)
 		m.EXPECT().Update(context.TODO()).Return(nil).MaxTimes(10)
 		m.EXPECT().GetMetal3Machine().Return(&infrav1.Metal3Machine{}).Times(2)
 		m.EXPECT().SetV1Beta1ConditionToTrue(infrav1.AssociateBMHV1Beta1Condition)
@@ -252,6 +267,12 @@ var _ = Describe("Metal3Machine manager", func() {
 				ExpectRequeue: false,
 				Provisioned:   true,
 			}),
+			Entry("Provisioned, ConvertOwnerRefToConsumerRef fails", reconcileNormalTestCase{
+				ExpectError:          true,
+				ExpectRequeue:        false,
+				Provisioned:          true,
+				ConvertOwnerRefFails: true,
+			}),
 			Entry("Bootstrap not ready", reconcileNormalTestCase{
 				ExpectError:       false,
 				ExpectRequeue:     false,
@@ -296,6 +317,12 @@ var _ = Describe("Metal3Machine manager", func() {
 				ExpectRequeue:          false,
 				Annotated:              true,
 				Metal3DataClaimCreated: true,
+			}),
+			Entry("Annotated, ConvertOwnerRefToConsumerRef fails", reconcileNormalTestCase{
+				ExpectError:          true,
+				ExpectRequeue:        false,
+				Annotated:            true,
+				ConvertOwnerRefFails: true,
 			}),
 			Entry("BMH ID set, GetProviderID fails", reconcileNormalTestCase{
 				ExpectError:   false,

@@ -97,6 +97,7 @@ type MachineManagerInterface interface {
 	IsBootstrapReady() bool
 	MachineHasNodeRef() bool
 	Associate(context.Context) (string, error)
+	ConvertOwnerRefToConsumerRef(context.Context) error
 	Delete(context.Context) error
 	Update(context.Context) error
 	HasAnnotation() bool
@@ -524,6 +525,75 @@ func (m *MachineManager) Associate(ctx context.Context) (string, error) {
 	return chosenHostReason, nil
 }
 
+// patchHost writes the changes made to host since hostBefore. The optimistic
+// lock rejects the write if the host changed in the meantime, and the merge
+// patch keeps host fields that the vendored BareMetalHost API does not know.
+func (m *MachineManager) patchHost(ctx context.Context, host, hostBefore *bmov1alpha1.BareMetalHost) error {
+	return m.client.Patch(ctx, host, client.MergeFromWithOptions(hostBefore, client.MergeFromWithOptimisticLock{}))
+}
+
+// ConvertOwnerRefToConsumerRef migrates a BareMetalHost associated by CAPM3
+// before v1.14. Those hosts carry an owner reference to the Metal3Machine, which
+// makes the garbage collector delete the host together with the machine. The
+// owner reference is removed and the ConsumerRef is set if it is still empty.
+func (m *MachineManager) ConvertOwnerRefToConsumerRef(ctx context.Context) error {
+	if m.Metal3Machine == nil {
+		return nil
+	}
+
+	host, err := getHost(ctx, m.Metal3Machine, m.client, m.Log)
+	if err != nil || host == nil {
+		return err
+	}
+
+	refs, found := removeMetal3MachineOwnerRefs(host.OwnerReferences, m.Metal3Machine)
+	if !found {
+		return nil
+	}
+
+	m.Log.Info("Converting Metal3Machine owner reference on BareMetalHost to consumer reference",
+		LogFieldMetal3Machine, m.Metal3Machine.Name,
+		LogFieldHost, host.Name,
+		LogFieldNamespace, host.Namespace)
+
+	hostBefore := host.DeepCopy()
+	host.OwnerReferences = refs
+	// A host claimed by another consumer only loses the stale owner reference.
+	if host.Spec.ConsumerRef == nil {
+		host.Spec.ConsumerRef = &corev1.ObjectReference{
+			Kind:       metal3MachineKind,
+			Name:       m.Metal3Machine.Name,
+			Namespace:  m.Metal3Machine.Namespace,
+			APIVersion: infrav1.GroupVersion.String(),
+		}
+	}
+
+	err = m.patchHost(ctx, host, hostBefore)
+	if apierrors.IsNotFound(err) {
+		return nil
+	}
+	if apierrors.IsConflict(err) {
+		return WithTransientError(fmt.Errorf("conflict updating BareMetalHost %s: %w", host.Name, err), requeueAfter)
+	}
+	return err
+}
+
+// removeMetal3MachineOwnerRefs returns refs without the owner references to the
+// given Metal3Machine, and whether any was removed. As in findOwnerRefFromList,
+// neither UID (it changes on pivot) nor API version is compared.
+func removeMetal3MachineOwnerRefs(refs []metav1.OwnerReference, m3m *infrav1.Metal3Machine) ([]metav1.OwnerReference, bool) {
+	kept := make([]metav1.OwnerReference, 0, len(refs))
+	for _, ref := range refs {
+		gv, err := schema.ParseGroupVersion(ref.APIVersion)
+		if err == nil && ref.Kind == metal3MachineKind && ref.Name == m3m.Name &&
+			gv.Group == infrav1.GroupVersion.Group {
+			continue
+		}
+		kept = append(kept, ref)
+	}
+	return kept, len(kept) != len(refs)
+}
+
 // getUserDataSecretName resolves the userData secret reference for the BareMetalHost.
 // If Metal3Machine.Spec.UserData is set, it is used directly but must reference the
 // same namespace as the Metal3Machine (cross-namespace references are rejected).
@@ -574,11 +644,35 @@ func (m *MachineManager) Delete(ctx context.Context) error {
 		return nil
 	}
 
+	var bmhUpdated bool
+	hostBefore := host.DeepCopy()
+
+	// If this BMH was originally associated to the M3M by a CAPM3 controller
+	// that had version < v1.14.4, there is chance that the BMH still
+	// has the legacy ownership reference that could cause unwanted BMH
+	// deletion if left there.
+	host.OwnerReferences, bmhUpdated = removeMetal3MachineOwnerRefs(host.OwnerReferences, m.Metal3Machine)
+
 	if host.Spec.ConsumerRef != nil {
 		// don't remove the ConsumerRef if it references some other  metal3 machine
 		if !consumerRefMatches(host.Spec.ConsumerRef, m.Metal3Machine) {
 			m.Log.Info("host already associated with another metal3 machine",
 				LogFieldHost, host.Name)
+			// Strip the owner ref even in this edge case when the consumer ref does not match.
+			// The combination of stale owner ref + faulty prior BMH cleanup may induce a situation
+			// where the stale owner ref points to the currently reconciled M3M while the consumer ref
+			// points to something else.
+			if bmhUpdated {
+				if err = m.patchHost(ctx, host, hostBefore); err != nil {
+					if apierrors.IsNotFound(err) {
+						return nil
+					}
+					if apierrors.IsConflict(err) {
+						return WithTransientError(fmt.Errorf("conflict updating BareMetalHost %s: %w", host.Name, err), 0*time.Second)
+					}
+					return err
+				}
+			}
 			return nil
 		}
 
@@ -600,8 +694,6 @@ func (m *MachineManager) Delete(ctx context.Context) error {
 				}
 			}
 		}
-
-		bmhUpdated := false
 
 		if host.Spec.Image != nil {
 			host.Spec.Image = nil
@@ -766,13 +858,20 @@ func (m *MachineManager) Delete(ctx context.Context) error {
 		if host.Annotations != nil && host.Annotations[bmov1alpha1.PausedAnnotation] == PausedAnnotationKey {
 			delete(host.Annotations, bmov1alpha1.PausedAnnotation)
 		}
-
-		// Update the BMH object, if the errors are NotFound, do not return the
-		// errors.
-		if err := patchIfFound(ctx, helper, host); err != nil {
-			return err
-		}
 	}
+
+	// Update the BMH object, if the error is NotFound, do not return it.
+	err = m.patchHost(ctx, host, hostBefore)
+	if err != nil {
+		if apierrors.IsNotFound(err) {
+			return nil
+		}
+		if apierrors.IsConflict(err) {
+			return WithTransientError(fmt.Errorf("conflict updating BareMetalHost %s: %w", host.Name, err), 0*time.Second)
+		}
+		return err
+	}
+
 	m.Log.Info("finished deleting metal3 machine")
 	return nil
 }

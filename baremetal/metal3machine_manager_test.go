@@ -1358,6 +1358,163 @@ var _ = Describe("Metal3Machine manager", func() {
 		}),
 	)
 
+	type testCaseConvertOwnerRef struct {
+		OwnerRefs           []metav1.OwnerReference
+		ConsumerRef         *corev1.ObjectReference
+		ExpectOwnerRefs     []metav1.OwnerReference
+		ExpectConsumerRefTo string
+	}
+
+	DescribeTable("Test ConvertOwnerRefToConsumerRef",
+		func(tc testCaseConvertOwnerRef) {
+			m3m := newMetal3Machine(metal3machineName, m3mSpec(), nil, m3mObjectMetaWithValidAnnotations())
+			host := &bmov1alpha1.BareMetalHost{
+				ObjectMeta: *bmhObjectMetaEmptyAnnotations(),
+				Spec:       bmov1alpha1.BareMetalHostSpec{ConsumerRef: tc.ConsumerRef},
+			}
+			host.OwnerReferences = tc.OwnerRefs
+			fakeClient := fake.NewClientBuilder().WithScheme(setupSchemeMm()).WithObjects(m3m, host).Build()
+
+			machineMgr, err := NewMachineManager(fakeClient, nil, nil, nil, m3m, logr.Discard())
+			Expect(err).NotTo(HaveOccurred())
+			Expect(machineMgr.ConvertOwnerRefToConsumerRef(context.TODO())).To(Succeed())
+
+			saved := bmov1alpha1.BareMetalHost{}
+			Expect(fakeClient.Get(context.TODO(),
+				client.ObjectKey{Name: host.Name, Namespace: host.Namespace}, &saved)).To(Succeed())
+			Expect(saved.OwnerReferences).To(Equal(tc.ExpectOwnerRefs))
+			if tc.ExpectConsumerRefTo == "" {
+				Expect(saved.Spec.ConsumerRef).To(BeNil())
+			} else {
+				Expect(saved.Spec.ConsumerRef).NotTo(BeNil())
+				Expect(saved.Spec.ConsumerRef.Name).To(Equal(tc.ExpectConsumerRefTo))
+			}
+		},
+		Entry("v1beta1 owner ref is replaced by a consumer ref", testCaseConvertOwnerRef{
+			OwnerRefs: []metav1.OwnerReference{
+				{APIVersion: "infrastructure.cluster.x-k8s.io/v1beta1", Kind: metal3MachineKind, Name: metal3machineName},
+				{APIVersion: "v1", Kind: "ConfigMap", Name: metal3machineName},
+			},
+			ExpectOwnerRefs:     []metav1.OwnerReference{{APIVersion: "v1", Kind: "ConfigMap", Name: metal3machineName}},
+			ExpectConsumerRefTo: metal3machineName,
+		}),
+		Entry("existing consumer ref is kept", testCaseConvertOwnerRef{
+			OwnerRefs: []metav1.OwnerReference{
+				{APIVersion: infrav1.GroupVersion.String(), Kind: metal3MachineKind, Name: metal3machineName},
+			},
+			ConsumerRef: &corev1.ObjectReference{
+				Name: "someothermachine", Namespace: namespaceName,
+				Kind: metal3MachineKind, APIVersion: infrav1.GroupVersion.String(),
+			},
+			ExpectOwnerRefs:     nil,
+			ExpectConsumerRefTo: "someothermachine",
+		}),
+		Entry("owner ref of another machine is untouched", testCaseConvertOwnerRef{
+			OwnerRefs: []metav1.OwnerReference{
+				{APIVersion: infrav1.GroupVersion.String(), Kind: metal3MachineKind, Name: "someothermachine"},
+			},
+			ExpectOwnerRefs: []metav1.OwnerReference{
+				{APIVersion: infrav1.GroupVersion.String(), Kind: metal3MachineKind, Name: "someothermachine"},
+			},
+		}),
+		Entry("owner ref is removed when the host is consumed by this machine", testCaseConvertOwnerRef{
+			OwnerRefs: []metav1.OwnerReference{
+				{APIVersion: infrav1.GroupVersion.String(), Kind: metal3MachineKind, Name: metal3machineName},
+			},
+			ConsumerRef:         consumerRef(),
+			ExpectOwnerRefs:     nil,
+			ExpectConsumerRefTo: metal3machineName,
+		}),
+		Entry("only this machine's owner ref is removed when consumed by a non-CAPM3 object", testCaseConvertOwnerRef{
+			OwnerRefs: []metav1.OwnerReference{
+				{APIVersion: "v1", Kind: "ConfigMap", Name: "some-configmap"},
+				{APIVersion: infrav1.GroupVersion.String(), Kind: metal3MachineKind, Name: metal3machineName},
+				{APIVersion: "apps/v1", Kind: "Deployment", Name: "some-deployment"},
+			},
+			ConsumerRef: &corev1.ObjectReference{
+				Name: "some-job", Namespace: namespaceName, Kind: "Job", APIVersion: "batch/v1",
+			},
+			ExpectOwnerRefs: []metav1.OwnerReference{
+				{APIVersion: "v1", Kind: "ConfigMap", Name: "some-configmap"},
+				{APIVersion: "apps/v1", Kind: "Deployment", Name: "some-deployment"},
+			},
+			ExpectConsumerRefTo: "some-job",
+		}),
+	)
+
+	type testCaseDeleteOwnerRef struct {
+		OwnerRefs       []metav1.OwnerReference
+		ConsumerRef     *corev1.ObjectReference
+		ExpectOwnerRefs []metav1.OwnerReference
+		ExpectRequeue   bool
+	}
+
+	DescribeTable("Test Delete removes stale owner ref",
+		func(tc testCaseDeleteOwnerRef) {
+			m3m := newMetal3Machine(metal3machineName, m3mSpec(), nil, m3mObjectMetaWithValidAnnotations())
+			host := &bmov1alpha1.BareMetalHost{
+				ObjectMeta: *bmhObjectMetaEmptyAnnotations(),
+				Spec:       bmov1alpha1.BareMetalHostSpec{ConsumerRef: tc.ConsumerRef},
+			}
+			host.OwnerReferences = tc.OwnerRefs
+			fakeClient := fake.NewClientBuilder().WithScheme(setupSchemeMm()).WithObjects(m3m, host).Build()
+
+			machineMgr, err := NewMachineManager(fakeClient, nil, nil, newMachine(machineName, nil), m3m, logr.Discard())
+			Expect(err).NotTo(HaveOccurred())
+			err = machineMgr.Delete(context.TODO())
+			if tc.ExpectRequeue {
+				Expect(err).To(BeAssignableToTypeOf(ReconcileError{}))
+			} else {
+				Expect(err).NotTo(HaveOccurred())
+			}
+
+			saved := bmov1alpha1.BareMetalHost{}
+			Expect(fakeClient.Get(context.TODO(),
+				client.ObjectKey{Name: host.Name, Namespace: host.Namespace}, &saved)).To(Succeed())
+			if tc.ExpectOwnerRefs == nil {
+				Expect(saved.OwnerReferences).To(BeEmpty())
+			} else {
+				Expect(saved.OwnerReferences).To(Equal(tc.ExpectOwnerRefs))
+			}
+			Expect(saved.Spec.ConsumerRef).To(Equal(tc.ConsumerRef))
+		},
+		Entry("host without consumer ref", testCaseDeleteOwnerRef{
+			OwnerRefs: []metav1.OwnerReference{
+				{APIVersion: "infrastructure.cluster.x-k8s.io/v1beta1", Kind: metal3MachineKind, Name: metal3machineName},
+			},
+		}),
+		Entry("host consumed by another machine", testCaseDeleteOwnerRef{
+			OwnerRefs: []metav1.OwnerReference{
+				{APIVersion: "infrastructure.cluster.x-k8s.io/v1beta1", Kind: metal3MachineKind, Name: metal3machineName},
+			},
+			ConsumerRef: &corev1.ObjectReference{
+				Name: "someothermachine", Namespace: namespaceName,
+				Kind: metal3MachineKind, APIVersion: infrav1.GroupVersion.String(),
+			},
+		}),
+		Entry("host consumed by this machine is patched in the first pass", testCaseDeleteOwnerRef{
+			OwnerRefs: []metav1.OwnerReference{
+				{APIVersion: infrav1.GroupVersion.String(), Kind: metal3MachineKind, Name: metal3machineName},
+			},
+			ConsumerRef:   consumerRef(),
+			ExpectRequeue: true,
+		}),
+		Entry("only this machine's owner ref is removed when consumed by a non-CAPM3 object", testCaseDeleteOwnerRef{
+			OwnerRefs: []metav1.OwnerReference{
+				{APIVersion: "v1", Kind: "ConfigMap", Name: "some-configmap"},
+				{APIVersion: infrav1.GroupVersion.String(), Kind: metal3MachineKind, Name: metal3machineName},
+				{APIVersion: "apps/v1", Kind: "Deployment", Name: "some-deployment"},
+			},
+			ConsumerRef: &corev1.ObjectReference{
+				Name: "some-job", Namespace: namespaceName, Kind: "Job", APIVersion: "batch/v1",
+			},
+			ExpectOwnerRefs: []metav1.OwnerReference{
+				{APIVersion: "v1", Kind: "ConfigMap", Name: "some-configmap"},
+				{APIVersion: "apps/v1", Kind: "Deployment", Name: "some-deployment"},
+			},
+		}),
+	)
+
 	It("SetPauseAnnotation removes block-move annotation after pausing BMH", func() {
 		host := &bmov1alpha1.BareMetalHost{
 			ObjectMeta: metav1.ObjectMeta{

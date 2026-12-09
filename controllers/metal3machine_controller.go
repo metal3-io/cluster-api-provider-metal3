@@ -379,6 +379,11 @@ func (r *Metal3MachineReconciler) reconcileNormal(ctx context.Context,
 		"isProvisioned", isProvisioned)
 
 	if isProvisioned && machineMgr.MachineHasNodeRef() {
+		// BMHs associated before v1.14 still carry an owner reference to the
+		// Metal3Machine, which would make the garbage collector delete them.
+		if err := machineMgr.ConvertOwnerRefToConsumerRef(ctx); err != nil {
+			return ctrl.Result{}, fmt.Errorf("failed to convert BMH owner reference to consumer reference: %w", err)
+		}
 		log.V(baremetal.VerbosityLevelDebug).Info("Machine is provisioned with NodeRef")
 		log.V(baremetal.VerbosityLevelTrace).Info("Updating provisioned machine")
 		// If machine is provisioned and has NodeRef we should set that means metal3metadata
@@ -443,6 +448,9 @@ func (r *Metal3MachineReconciler) reconcileNormal(ctx context.Context,
 	}
 
 	log.V(baremetal.VerbosityLevelTrace).Info("BMH already associated, updating conditions")
+	if err := machineMgr.ConvertOwnerRefToConsumerRef(ctx); err != nil {
+		return ctrl.Result{}, fmt.Errorf("failed to convert BMH owner reference to consumer reference: %w", err)
+	}
 	// Update Condition to reflect that we have an associated BMH
 	if !deprecatedv1beta1conditions.IsTrue(machineMgr.GetMetal3Machine(), infrav1.AssociateBMHV1Beta1Condition) {
 		machineMgr.SetV1Beta1ConditionToTrue(infrav1.AssociateBMHV1Beta1Condition)
