@@ -70,6 +70,7 @@ func setReconcileNormalExpectations(ctrl *gomock.Controller,
 
 	if tc.Provisioned {
 		m.EXPECT().MachineHasNodeRef().Return(tc.Provisioned)
+		m.EXPECT().ConvertOwnerRefToConsumerRef(context.TODO()).Return(nil)
 		m.EXPECT().SetCondition(
 			infrav1.AssociateMetal3MachineMetaDataCondition,
 			metav1.ConditionTrue,
@@ -140,6 +141,7 @@ func setReconcileNormalExpectations(ctrl *gomock.Controller,
 	}
 
 	if tc.Annotated {
+		m.EXPECT().ConvertOwnerRefToConsumerRef(context.TODO()).Return(nil)
 		m.EXPECT().Update(context.TODO()).Return(nil).MaxTimes(10)
 		m.EXPECT().GetMetal3Machine().Return(&infrav1.Metal3Machine{}).Times(2)
 		m.EXPECT().SetV1Beta1ConditionToTrue(infrav1.AssociateBMHV1Beta1Condition)
