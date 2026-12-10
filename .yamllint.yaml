@@ -5,6 +5,9 @@ yaml-files:
 
 ignore: |
   examples/clusterctl-templates/
+  examples/_out/
+  examples/provider-components/*-components.yaml
+  out/
 
 rules:
   trailing-spaces: enable
