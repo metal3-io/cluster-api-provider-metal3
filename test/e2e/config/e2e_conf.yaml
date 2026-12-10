@@ -413,7 +413,7 @@ variables:
   BMO_RELEASE_PR_TEST: "data/bmo-deployment/overlays/pr-test"
   BMO_RELEASE_MAIN: "data/bmo-deployment/overlays/release-main"
   FKAS_RELEASE_LATEST: "data/fkas"
-  FAKE_IPA_IMAGE: "${FAKE_IPA_IMAGE:-registry.nordix.org/quay-io-proxy/metal3-io/fake-ipa}"
+  FAKE_IPA_IMAGE: "${FAKE_IPA_IMAGE:-quay.io/metal3-io/fake-ipa}"
   REPO_NAME: "${REPO_NAME:-cluster-api-provider-metal3}"
   EXP_MACHINE_TAINT_PROPAGATION: "true"
 
