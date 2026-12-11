@@ -31,6 +31,7 @@ var _ = Describe("When testing MachineDeployment scale out/in", Label("capi-md-t
 			SkipCleanup:           skipCleanup,
 			Flavor:                osType + flavorSuffix(),
 			PostNamespaceCreated:  createBMHsInNamespace,
+			ControlPlaneWaiters:   alloyControlPlaneWaiters(),
 		}
 	})
 })

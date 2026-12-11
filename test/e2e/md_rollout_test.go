@@ -31,6 +31,7 @@ var _ = Describe("When testing MachineDeployment rolling upgrades", Label("capi-
 			SkipCleanup:           skipCleanup,
 			Flavor:                osType + "-md-taints" + flavorSuffix(),
 			PostNamespaceCreated:  createBMHsInNamespace,
+			ControlPlaneWaiters:   alloyControlPlaneWaiters(),
 		}
 	})
 })

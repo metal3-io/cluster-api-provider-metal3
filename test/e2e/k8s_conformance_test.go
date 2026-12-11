@@ -32,6 +32,7 @@ var _ = Describe("When testing K8S conformance", Label("k8s-conformance"), func(
 			ArtifactFolder:        artifactFolder,
 			SkipCleanup:           skipCleanup,
 			PostNamespaceCreated:  createBMHsInNamespace,
+			ControlPlaneWaiters:   alloyControlPlaneWaiters(),
 			Flavor:                osType + flavorSuffix(),
 		}
 	})
