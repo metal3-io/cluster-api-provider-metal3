@@ -163,6 +163,44 @@ var _ = Describe("Metal3Data manager", func() {
 		}),
 	)
 
+	It("removes the stale Metal3Machine owner reference on reconcile", func() {
+		claimRef := metav1.OwnerReference{
+			APIVersion: infrav1.GroupVersion.String(),
+			Kind:       metal3DataClaimKind,
+			Name:       "claim",
+			UID:        "claim-uid",
+		}
+		otherGroupRef := metav1.OwnerReference{
+			APIVersion: "other.example.com/v1",
+			Kind:       metal3MachineKind,
+			Name:       "other",
+			UID:        "other-uid",
+		}
+		m3d := &infrav1.Metal3Data{
+			ObjectMeta: testObjectMeta(metal3DataName, namespaceName, m3duid),
+			Spec: infrav1.Metal3DataSpec{
+				Template: testMetal3ObjectReference(metal3DataTemplateName),
+			},
+		}
+		m3d.OwnerReferences = []metav1.OwnerReference{
+			{
+				APIVersion: infrav1.GroupVersion.String(),
+				Kind:       metal3MachineKind,
+				Name:       metal3machineName,
+				UID:        "m3m-uid",
+			},
+			claimRef,
+			otherGroupRef,
+		}
+		fakeClient := fake.NewClientBuilder().WithScheme(setupScheme()).Build()
+		dataMgr, err := NewDataManager(fakeClient, m3d, logr.Discard())
+		Expect(err).NotTo(HaveOccurred())
+
+		_ = dataMgr.Reconcile(context.TODO())
+
+		Expect(m3d.OwnerReferences).To(Equal([]metav1.OwnerReference{claimRef, otherGroupRef}))
+	})
+
 	type testCaseCreateSecrets struct {
 		m3d                 *infrav1.Metal3Data
 		m3dt                *infrav1.Metal3DataTemplate
@@ -282,7 +320,7 @@ var _ = Describe("Metal3Data manager", func() {
 		}),
 		Entry("No Metal3Machine", testCaseCreateSecrets{
 			m3d: &infrav1.Metal3Data{
-				ObjectMeta: testObjectMetaWithOR(metal3DataName, metal3machineName),
+				ObjectMeta: testObjectMeta(metal3DataName, namespaceName, m3duid),
 				Spec: infrav1.Metal3DataSpec{
 					Template: testMetal3ObjectReference(metal3DataTemplateName),
 					Claim:    testMetal3ObjectReference(metal3DataClaimName),
@@ -299,7 +337,7 @@ var _ = Describe("Metal3Data manager", func() {
 		}),
 		Entry("No Secret needed", testCaseCreateSecrets{
 			m3d: &infrav1.Metal3Data{
-				ObjectMeta: testObjectMetaWithOR(metal3DataName, metal3machineName),
+				ObjectMeta: testObjectMeta(metal3DataName, namespaceName, m3duid),
 				Spec: infrav1.Metal3DataSpec{
 					Template: testMetal3ObjectReference(metal3DataTemplateName),
 					Claim:    testMetal3ObjectReference(metal3DataClaimName),
@@ -322,7 +360,7 @@ var _ = Describe("Metal3Data manager", func() {
 		}),
 		Entry("Machine without datatemplate", testCaseCreateSecrets{
 			m3d: &infrav1.Metal3Data{
-				ObjectMeta: testObjectMetaWithOR(metal3DataName, metal3machineName),
+				ObjectMeta: testObjectMeta(metal3DataName, namespaceName, m3duid),
 				Spec: infrav1.Metal3DataSpec{
 					Template: testMetal3ObjectReference(metal3DataTemplateName),
 					Claim:    testMetal3ObjectReference(metal3DataClaimName),
@@ -342,7 +380,7 @@ var _ = Describe("Metal3Data manager", func() {
 		}),
 		Entry("secrets exist", testCaseCreateSecrets{
 			m3d: &infrav1.Metal3Data{
-				ObjectMeta: testObjectMetaWithOR(metal3DataName, metal3machineName),
+				ObjectMeta: testObjectMeta(metal3DataName, namespaceName, m3duid),
 				Spec: infrav1.Metal3DataSpec{
 					Template: testMetal3ObjectReference(metal3DataTemplateName),
 					Claim:    testMetal3ObjectReference(metal3DataClaimName),
@@ -403,7 +441,7 @@ var _ = Describe("Metal3Data manager", func() {
 		}),
 		Entry("secrets do not exist", testCaseCreateSecrets{
 			m3d: &infrav1.Metal3Data{
-				ObjectMeta: testObjectMetaWithOR(metal3DataName, metal3machineName),
+				ObjectMeta: testObjectMeta(metal3DataName, namespaceName, m3duid),
 				Spec: infrav1.Metal3DataSpec{
 					Template: testMetal3ObjectReference(metal3DataTemplateName),
 					Claim:    testMetal3ObjectReference(metal3DataClaimName),
@@ -472,7 +510,7 @@ var _ = Describe("Metal3Data manager", func() {
 		}),
 		Entry("No Machine OwnerRef on M3M", testCaseCreateSecrets{
 			m3d: &infrav1.Metal3Data{
-				ObjectMeta: testObjectMetaWithOR(metal3DataName, metal3machineName),
+				ObjectMeta: testObjectMeta(metal3DataName, namespaceName, m3duid),
 				Spec: infrav1.Metal3DataSpec{
 					Template: testMetal3ObjectReference(metal3DataTemplateName),
 					Claim:    testMetal3ObjectReference(metal3DataClaimName),
@@ -519,7 +557,7 @@ var _ = Describe("Metal3Data manager", func() {
 		}),
 		Entry("secrets do not exist", testCaseCreateSecrets{
 			m3d: &infrav1.Metal3Data{
-				ObjectMeta: testObjectMetaWithOR(metal3DataName, metal3machineName),
+				ObjectMeta: testObjectMeta(metal3DataName, namespaceName, m3duid),
 				Spec: infrav1.Metal3DataSpec{
 					Template: testMetal3ObjectReference(metal3DataTemplateName),
 					Claim:    testMetal3ObjectReference(metal3DataClaimName),
@@ -4740,7 +4778,7 @@ var _ = Describe("Metal3Data manager", func() {
 		},
 		Entry("Object does not exist", testCaseGetM3Machine{
 			Data: &infrav1.Metal3Data{
-				ObjectMeta: testObjectMetaWithOR(metal3DataName, metal3machineName),
+				ObjectMeta: testObjectMeta(metal3DataName, namespaceName, m3duid),
 				Spec: infrav1.Metal3DataSpec{
 					Claim: testMetal3ObjectReference(metal3DataClaimName),
 				},
@@ -4765,7 +4803,7 @@ var _ = Describe("Metal3Data manager", func() {
 		}),
 		Entry("Dataclaim Spec ownerref unset", testCaseGetM3Machine{
 			Data: &infrav1.Metal3Data{
-				ObjectMeta: testObjectMetaWithOR(metal3DataName, metal3machineName),
+				ObjectMeta: testObjectMeta(metal3DataName, namespaceName, m3duid),
 				Spec: infrav1.Metal3DataSpec{
 					Claim: testMetal3ObjectReference(metal3DataClaimName),
 				},
@@ -4778,7 +4816,7 @@ var _ = Describe("Metal3Data manager", func() {
 		}),
 		Entry("M3Machine not found", testCaseGetM3Machine{
 			Data: &infrav1.Metal3Data{
-				ObjectMeta: testObjectMetaWithOR(metal3DataName, metal3machineName),
+				ObjectMeta: testObjectMeta(metal3DataName, namespaceName, m3duid),
 				Spec: infrav1.Metal3DataSpec{
 					Claim: testMetal3ObjectReference(metal3DataClaimName),
 				},
@@ -4800,7 +4838,7 @@ var _ = Describe("Metal3Data manager", func() {
 				},
 			},
 			Data: &infrav1.Metal3Data{
-				ObjectMeta: testObjectMetaWithOR(metal3DataName, metal3machineName),
+				ObjectMeta: testObjectMeta(metal3DataName, namespaceName, m3duid),
 				Spec: infrav1.Metal3DataSpec{
 					Claim: testMetal3ObjectReference(metal3DataClaimName),
 				},
@@ -4825,7 +4863,7 @@ var _ = Describe("Metal3Data manager", func() {
 				ObjectMeta: testObjectMeta(metal3DataTemplateName, namespaceName, m3dtuid),
 			},
 			Data: &infrav1.Metal3Data{
-				ObjectMeta: testObjectMetaWithOR(metal3DataName, metal3machineName),
+				ObjectMeta: testObjectMeta(metal3DataName, namespaceName, m3duid),
 				Spec: infrav1.Metal3DataSpec{
 					Claim: testMetal3ObjectReference(metal3DataClaimName),
 				},
@@ -4854,7 +4892,7 @@ var _ = Describe("Metal3Data manager", func() {
 				ObjectMeta: testObjectMeta(metal3DataTemplateName, namespaceName, m3dtuid),
 			},
 			Data: &infrav1.Metal3Data{
-				ObjectMeta: testObjectMetaWithOR(metal3DataName, metal3machineName),
+				ObjectMeta: testObjectMeta(metal3DataName, namespaceName, m3duid),
 				Spec: infrav1.Metal3DataSpec{
 					Claim: testMetal3ObjectReference(metal3DataClaimName),
 				},
@@ -4883,7 +4921,7 @@ var _ = Describe("Metal3Data manager", func() {
 				ObjectMeta: testObjectMeta(metal3DataTemplateName, namespaceName, m3dtuid),
 			},
 			Data: &infrav1.Metal3Data{
-				ObjectMeta: testObjectMetaWithOR(metal3DataName, metal3machineName),
+				ObjectMeta: testObjectMeta(metal3DataName, namespaceName, m3duid),
 				Spec: infrav1.Metal3DataSpec{
 					Claim: testMetal3ObjectReference(metal3DataClaimName),
 				},
