@@ -106,6 +106,20 @@ func (mr *MockMachineManagerInterfaceMockRecorder) CloudProviderEnabled() *gomoc
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "CloudProviderEnabled", reflect.TypeOf((*MockMachineManagerInterface)(nil).CloudProviderEnabled))
 }
 
+// ConvertOwnerRefToConsumerRef mocks base method.
+func (m *MockMachineManagerInterface) ConvertOwnerRefToConsumerRef(arg0 context.Context) error {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "ConvertOwnerRefToConsumerRef", arg0)
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+// ConvertOwnerRefToConsumerRef indicates an expected call of ConvertOwnerRefToConsumerRef.
+func (mr *MockMachineManagerInterfaceMockRecorder) ConvertOwnerRefToConsumerRef(arg0 any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ConvertOwnerRefToConsumerRef", reflect.TypeOf((*MockMachineManagerInterface)(nil).ConvertOwnerRefToConsumerRef), arg0)
+}
+
 // Delete mocks base method.
 func (m *MockMachineManagerInterface) Delete(arg0 context.Context) error {
 	m.ctrl.T.Helper()
