@@ -4,6 +4,10 @@ kind: Kustomization
 resources:
 - https://github.com/metal3-io/ip-address-manager/config/default?ref=release-1.13
 
+images:
+- name: quay.io/metal3-io/ip-address-manager
+  newTag: release-1.13
+
 patches:
 - patch: |
     # Extend default with TLS 1.3 hardening.
