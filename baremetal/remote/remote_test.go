@@ -15,6 +15,9 @@ package remote
 
 import (
 	"context"
+	"os"
+	"path/filepath"
+	"strings"
 
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
@@ -98,6 +101,41 @@ users:
 			Expect(err).ToNot(HaveOccurred())
 			Expect(c).To(Not(BeNil()))
 		})
+		It("should error when the kubeconfig names a token file", func() {
+			tokenFile := filepath.Join(GinkgoT().TempDir(), "token")
+			Expect(os.WriteFile(tokenFile, []byte("token"), 0o600)).To(Succeed())
+			validSecret.Data[secret.KubeconfigDataName] = []byte(validKubeConfig + "  user:\n    tokenFile: " + tokenFile + "\n")
+			client := fake.NewClientBuilder().WithRuntimeObjects(validSecret).Build()
+			_, err := NewClusterClient(context.TODO(), client, clusterWithValidKubeConfig)
+			Expect(err).To(HaveOccurred())
+			Expect(err.Error()).To(ContainSubstring("only inline credentials are supported"))
+		})
+		DescribeTable("should error when the kubeconfig uses a credential file or plugin",
+			func(userFields, clusterFields string) {
+				kubeconfig := strings.Replace(validKubeConfig, "server: https://test-cluster-api:6443\n",
+					"server: https://test-cluster-api:6443\n"+clusterFields, 1)
+				if userFields != "" {
+					kubeconfig += "  user:\n" + userFields
+				}
+				validSecret.Data[secret.KubeconfigDataName] = []byte(kubeconfig)
+				client := fake.NewClientBuilder().WithRuntimeObjects(validSecret).Build()
+				_, err := NewClusterClient(context.TODO(), client, clusterWithValidKubeConfig)
+				Expect(err).To(HaveOccurred())
+				Expect(err.Error()).To(ContainSubstring("only inline"))
+			},
+			Entry("client certificate file", "    client-certificate: /tmp/cert\n", ""),
+			Entry("client key file", "    client-key: /tmp/key\n", ""),
+			Entry("exec plugin", "    exec:\n      apiVersion: client.authentication.k8s.io/v1\n      command: /bin/true\n", ""),
+			Entry("auth provider", "    auth-provider:\n      name: oidc\n", ""),
+			Entry("certificate authority file", "", "    certificate-authority: /tmp/ca\n"),
+		)
+		It("should create a non-nil client when the kubeconfig has inline credentials", func() {
+			validSecret.Data[secret.KubeconfigDataName] = []byte(validKubeConfig + "  user:\n    token: inline-token\n")
+			client := fake.NewClientBuilder().WithRuntimeObjects(validSecret).Build()
+			c, err := NewClusterClient(context.TODO(), client, clusterWithValidKubeConfig)
+			Expect(err).ToNot(HaveOccurred())
+			Expect(c).To(Not(BeNil()))
+		})
 		It("should error with not found message with no cluster kubeconfig", func() {
 			client := fake.NewClientBuilder().Build()
 			_, err := NewClusterClient(context.TODO(), client, clusterWithNoKubeConfig)
@@ -109,6 +147,38 @@ users:
 			_, err := NewClusterClient(context.TODO(), client, clusterWithInvalidKubeConfig)
 			Expect(err).To(HaveOccurred())
 			Expect(apierrors.IsNotFound(err)).To(BeFalse())
+		})
+	})
+
+	Describe("validateKubeconfig", func() {
+		const header = `
+apiVersion: v1
+kind: Config
+clusters:
+- name: c
+  cluster:
+    server: https://test-cluster-api:6443
+contexts:
+- name: ctx
+  context:
+    cluster: c
+    user: clean
+current-context: ctx
+users:
+`
+
+		It("should reject a bad user that is not used by the current context", func() {
+			kubeconfig := header + "- name: clean\n  user:\n    token: inline-token\n" +
+				"- name: unused\n  user:\n    tokenFile: /var/run/secrets/kubernetes.io/serviceaccount/token\n"
+			err := validateKubeconfig([]byte(kubeconfig))
+			Expect(err).To(HaveOccurred())
+			Expect(err.Error()).To(ContainSubstring("only inline"))
+		})
+		It("should accept inline certificate data", func() {
+			kubeconfig := strings.Replace(header, "server: https://test-cluster-api:6443\n",
+				"server: https://test-cluster-api:6443\n    certificate-authority-data: Y2E=\n", 1) +
+				"- name: clean\n  user:\n    client-certificate-data: Y2VydA==\n    client-key-data: a2V5\n"
+			Expect(validateKubeconfig([]byte(kubeconfig))).To(Succeed())
 		})
 	})
 })
