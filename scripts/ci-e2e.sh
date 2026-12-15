@@ -161,17 +161,26 @@ export REGISTRY="${REGISTRY:-${PROVISIONING_URL_HOST}:${REGISTRY_PORT}}"
 # Tag for the locally built CAPM3 image published to ${REGISTRY} (kept in sync
 # with the Makefile E2E_TAG default and the e2e_conf.yaml mustLoad entry).
 export E2E_TAG="${E2E_TAG:-e2e}"
-if [[ "${CAPM3RELEASEBRANCH}" == "main" ]]; then
+# The pr-test overlays build BMO/Ironic from source so a CAPM3 PR always tests
+# against the same thing: the latest upstream dev code. On a release-* branch
+# this must instead be pinned to the BMO/Ironic/IrSO versions that the release
+# actually ships with (see the compatibility matrix:
+# https://book.metal3.io/version_support.html), otherwise release branch CI
+# silently drifts with whatever upstream main/latest happens to be that day.
+if [[ "${CAPM3RELEASEBRANCH}" == release-* ]]; then
+  export BARE_METAL_OPERATOR_IMAGE="${BARE_METAL_OPERATOR_IMAGE:-quay.io/metal3-io/baremetal-operator:release-0.15}"
+  export IRONIC_IMAGE="${IRONIC_IMAGE:-quay.io/metal3-io/ironic:release-39.0}"
+  export IRSO_IRONIC_VERSION="${IRSO_IRONIC_VERSION:-39.0}"
+  export IPA_DOWNLOADER_IMAGE="${IPA_DOWNLOADER_IMAGE:-registry.nordix.org/quay-io-proxy/metal3-io/ironic-ipa-downloader:latest}"
+  export IRONIC_KEEPALIVED_IMAGE="${IRONIC_KEEPALIVED_IMAGE:-registry.nordix.org/quay-io-proxy/metal3-io/keepalived:latest}"
+  export IPA_BRANCH="${IPA_BRANCH:-master}"
+else
   export BARE_METAL_OPERATOR_IMAGE="${BARE_METAL_OPERATOR_IMAGE:-quay.io/metal3-io/baremetal-operator:main}"
   export IRONIC_IMAGE="${IRONIC_IMAGE:-quay.io/metal3-io/ironic:main}"
   export IPA_DOWNLOADER_IMAGE="${IPA_DOWNLOADER_IMAGE:-registry.nordix.org/quay-io-proxy/metal3-io/ironic-ipa-downloader:latest}"
   export IRONIC_KEEPALIVED_IMAGE="${IRONIC_KEEPALIVED_IMAGE:-registry.nordix.org/quay-io-proxy/metal3-io/keepalived:latest}"
   export IPA_BRANCH="${IPA_BRANCH:-master}"
   export IRSO_IRONIC_VERSION="${IRSO_IRONIC_VERSION:-latest}"
-else
-  # For future releases, set versions according to the compatibility matrix:
-  # https://book.metal3.io/version_support.html
-  :
 fi
 
 # Provisioning network vars (previously set by metal3-dev-env)
@@ -250,6 +259,7 @@ IRSO_IRONIC_OVERLAYS=(
   "${REPO_ROOT}/test/e2e/data/ironic-standalone-operator/ironic/overlays/release-33.0"
   "${REPO_ROOT}/test/e2e/data/ironic-standalone-operator/ironic/overlays/release-35.0"
   "${REPO_ROOT}/test/e2e/data/ironic-standalone-operator/ironic/overlays/release-37.0"
+  "${REPO_ROOT}/test/e2e/data/ironic-standalone-operator/ironic/overlays/release-39.0"
   "${REPO_ROOT}/test/e2e/data/ironic-standalone-operator/ironic/overlays/pr-test"
   "${REPO_ROOT}/test/e2e/data/ironic-standalone-operator/ironic/overlays/main"
 )
@@ -258,6 +268,7 @@ IRSO_OPERATOR_OVERLAYS=(
   "${REPO_ROOT}/test/e2e/data/ironic-standalone-operator/operator/overlays/release-0.9.0"
   "${REPO_ROOT}/test/e2e/data/ironic-standalone-operator/operator/overlays/release-0.10.0"
   "${REPO_ROOT}/test/e2e/data/ironic-standalone-operator/operator/overlays/release-0.11.0"
+  "${REPO_ROOT}/test/e2e/data/ironic-standalone-operator/operator/overlays/release-0.12.0"
 )
 
 # Snapshot the tracked overlay/data directories before mutating them in place
