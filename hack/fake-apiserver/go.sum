@@ -117,10 +117,10 @@ github.com/klauspost/compress v1.19.1 h1:VsB4HPswih7mmZ8WleSFQ75c/Ui1M4trX5oAsJn
 github.com/klauspost/compress v1.19.1/go.mod h1:cwPg85FWrGar70rWktvGQj8/hthj3wpl0PGDogxkrSQ=
 github.com/kylelemons/godebug v1.1.0 h1:RPNrshWIDI6G2gRW9EHilWtl7Z6Sb1BR0xunSBf0SNc=
 github.com/kylelemons/godebug v1.1.0/go.mod h1:9/0rRGxNHcop5bhtWyNeEfOS8JIWk580+fNqagV/RAw=
-github.com/metal3-io/baremetal-operator/apis v0.15.0-rc.0 h1:j4ssPAciagPq1UEoaNTpTPSCgJgncs+Zcrvl/cgNP6o=
-github.com/metal3-io/baremetal-operator/apis v0.15.0-rc.0/go.mod h1:vx6VIs0MZFHyONhHVvrfoQbw69fMQf8PW84bUvHmYvU=
-github.com/metal3-io/ip-address-manager/api v1.15.0-rc.0 h1:c0dOlS+2NZLbS87mcc7d9OBiV+dLvVJ9NbunF8jpi5c=
-github.com/metal3-io/ip-address-manager/api v1.15.0-rc.0/go.mod h1:5ewviH00fn4LhK3hP24lswbfVTd0ArCpuk5CDwB9YRM=
+github.com/metal3-io/baremetal-operator/apis v0.15.0-rc.1 h1:19lllMDUPAgihplUntTMpeuhf0z8aHXxbdF3NKIwoEY=
+github.com/metal3-io/baremetal-operator/apis v0.15.0-rc.1/go.mod h1:Eyc69UWmNGgtMGkt46PL4C7FDYEK4onsj3ndUTLbJRw=
+github.com/metal3-io/ip-address-manager/api v1.15.0-rc.1 h1:0wAz2ze42dYoAklh7SacPRvyMkcqqJqFFU0QvtBnnog=
+github.com/metal3-io/ip-address-manager/api v1.15.0-rc.1/go.mod h1:kfZpBk7AxaF86PGX2zWMjSAL6LpLwfvNhPEzuts+ep0=
 github.com/moby/spdystream v0.5.1 h1:9sNYeYZUcci9R6/w7KDaFWEWeV4LStVG78Mpyq/Zm/Y=
 github.com/moby/spdystream v0.5.1/go.mod h1:xBAYlnt/ay+11ShkdFKNAG7LsyK/tmNBVvVOwrfMgdI=
 github.com/modern-go/concurrent v0.0.0-20180228061459-e0a39a4cb421/go.mod h1:6dJC0mAP4ikYIbvyc7fijjWJddQyLn8Ig3JB5CqoB9Q=
