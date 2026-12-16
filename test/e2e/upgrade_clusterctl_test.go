@@ -46,6 +46,34 @@ var (
 	oldWorkerMetal3Machine client.ObjectKey
 )
 
+// irsoOperatorVersionFor returns the IRSO_OPERATOR_* e2e_conf.yaml variable
+// suffix for an IrSO operator version that still supports the given Ironic
+// release.
+//
+// This must be kept in sync with the SupportedVersions map in
+// ironic-standalone-operator (api/v1alpha1/ironic_types.go) for each
+// released IrSO operator version:
+//   - 0.8.0:  32.0, 33.0, 34.0
+//   - 0.9.0:  33.0, 34.0, 35.0
+//   - 0.10.0: 33.0, 34.0, 35.0, 37.0
+//   - 0.11.0: 35.0, 37.0, 38.0
+//   - 0.12.0 (LATEST): 37.0, 38.0, 39.0
+//
+// Picking "LATEST" unconditionally breaks older test cases
+// whenever LATEST drops support for the Ironic release they
+// still pin, e.g. IrSO 0.12.0 no longer supports Ironic 35.0.
+func irsoOperatorVersionFor(ironicRelease string) string {
+	switch {
+	case ironicRelease < "32.0":
+		return "0.8.0"
+	case ironicRelease < "37.0":
+		// Last operator release that still supports pre-37.0 Ironic (e.g. 35.0).
+		return "0.11.0"
+	default:
+		return "LATEST"
+	}
+}
+
 // upgradeToCurrent returns the provider versions for the clusterctl upgrade step.
 // The CAPI version comes from getCAPIRelease. The Metal3 versions come
 // from CAPM3RELEASE and IPAMRELEASE.
@@ -412,10 +440,7 @@ func preInitFunc(clusterProxy framework.ClusterProxy, bmoRelease string, ironicR
 	// install ironic
 	Byf("Install IRSO with ironic version %s in the target management cluster: %s", ironicRelease, clusterProxy.GetName())
 	ironicKustomization := e2eConfig.MustGetVariable("IRSO_IRONIC_" + ironicRelease)
-	irsoOperatorVersion := "LATEST"
-	if ironicRelease < "32.0" {
-		irsoOperatorVersion = "0.8.0"
-	}
+	irsoOperatorVersion := irsoOperatorVersionFor(ironicRelease)
 	irsoKustomizePath := e2eConfig.MustGetVariable("IRSO_OPERATOR_" + irsoOperatorVersion)
 	irsoDeployLogFolder := filepath.Join(artifactFolder, testName, clusterProxy.GetName(), "ironic-deploy-logs-preinit")
 	err = InstallIRSO(ctx, InstallIRSOInput{
@@ -493,10 +518,7 @@ func preUpgrade(clusterProxy framework.ClusterProxy, bmoUpgradeToRelease string,
 
 	Byf("Upgrade IRSO with ironic version %s in the target management cluster: %s", ironicTag, clusterProxy.GetName())
 	ironicKustomization := e2eConfig.MustGetVariable("IRSO_IRONIC_" + ironicTag)
-	irsoOperatorVersion := "LATEST"
-	if ironicTag < "32.0" {
-		irsoOperatorVersion = "0.8.0"
-	}
+	irsoOperatorVersion := irsoOperatorVersionFor(ironicTag)
 	irsoKustomizePath := e2eConfig.MustGetVariable("IRSO_OPERATOR_" + irsoOperatorVersion)
 	irsoDeployLogFolder := filepath.Join(artifactFolder, testName, clusterProxy.GetName(), "ironic-deploy-logs-preupgrade")
 	err = InstallIRSO(ctx, InstallIRSOInput{
