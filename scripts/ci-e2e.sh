@@ -44,8 +44,8 @@ if [[ "${CAPM3RELEASEBRANCH}" == release-* ]]; then
     export IPAMRELEASE="v${CAPM3_RELEASE_PREFIX}.99"
     export CAPI_RELEASE_PREFIX="v${CAPM3_RELEASE_PREFIX}."
 else
-    export CAPM3RELEASE="v1.15.99"
-    export IPAMRELEASE="v1.15.99"
+    export CAPM3RELEASE="v1.16.99"
+    export IPAMRELEASE="v1.16.99"
     export CAPI_RELEASE_PREFIX="v1.15."
 fi
 
@@ -71,7 +71,7 @@ export DATE
 # If CAPI_NIGHTLY_BUILD is true, it means that the tests are run against the
 # nightly build of CAPI components which are built from CAPI's main branch.
 if [[ "${CAPI_NIGHTLY_BUILD:-false}" == "true" ]]; then
-  export CAPIRELEASE="v1.15.99"
+  export CAPIRELEASE="v1.16.99"
   echo 'export CAPI_NIGHTLY_BUILD="true"' >>"${M3_DEV_ENV_PATH}/config_${USER}.sh"
 fi
 
@@ -243,6 +243,7 @@ BMO_OVERLAYS=(
   "${REPO_ROOT}/test/e2e/data/bmo-deployment/overlays/release-0.12"
   "${REPO_ROOT}/test/e2e/data/bmo-deployment/overlays/release-0.13"
   "${REPO_ROOT}/test/e2e/data/bmo-deployment/overlays/release-0.14"
+  "${REPO_ROOT}/test/e2e/data/bmo-deployment/overlays/release-0.15"
   "${REPO_ROOT}/test/e2e/data/bmo-deployment/overlays/pr-test"
   "${REPO_ROOT}/test/e2e/data/bmo-deployment/overlays/release-main"
 )
