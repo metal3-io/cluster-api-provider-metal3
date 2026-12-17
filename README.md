@@ -297,7 +297,8 @@ CAPM3 tests upgrading Kubernetes between the last 3 releases.
 The trigger takes the format:
 `/test metal3-e2e-<from-minor-k8s-v>-<to-minor-k8s-v>-upgrade-test-<branch>`
 
-- **/test metal3-e2e-1-35-1-36-upgrade-test-main**
+- **/test metal3-e2e-1-37-1-38-upgrade-test-main**
+- **/test metal3-e2e-1-37-1-38-upgrade-test-release-1-15**
 - **/test metal3-e2e-1-36-1-37-upgrade-test-release-1-14**
 - **/test metal3-e2e-1-35-1-36-upgrade-test-release-1-13**
 - **/test metal3-e2e-1-34-1-35-upgrade-test-release-1-12**
