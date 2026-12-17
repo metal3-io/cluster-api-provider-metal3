@@ -10,10 +10,15 @@ import (
 	"strings"
 
 	bmov1alpha1 "github.com/metal3-io/baremetal-operator/apis/metal3.io/v1alpha1"
+	infrav1 "github.com/metal3-io/cluster-api-provider-metal3/api/v1beta2"
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
+	appsv1 "k8s.io/api/apps/v1"
+	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
+	"k8s.io/apimachinery/pkg/runtime/schema"
+	clusterv1 "sigs.k8s.io/cluster-api/api/core/v1beta2"
 	capi_e2e "sigs.k8s.io/cluster-api/test/e2e"
 	framework "sigs.k8s.io/cluster-api/test/framework"
 	"sigs.k8s.io/controller-runtime/pkg/client"
@@ -35,7 +40,26 @@ var (
 
 	k8sVersion                 string
 	managementClusterNamespace string
+
+	// oldWorkerMachine and oldWorkerMetal3Machine identify the worker that the
+	// initial CAPM3 version created. markOldWorkerForDeletion sets them.
+	oldWorkerMachine       client.ObjectKey
+	oldWorkerMetal3Machine client.ObjectKey
 )
+
+// upgradeToLatestContract returns the clusterctl upgrade step. It is the same
+// as the default upgrade of ClusterctlUpgradeSpec, with a PostUpgrade hook.
+func upgradeToLatestContract() []capi_e2e.ClusterctlUpgradeSpecInputUpgrade {
+	return []capi_e2e.ClusterctlUpgradeSpecInputUpgrade{
+		{
+			Contract: clusterv1.GroupVersion.Version,
+			// Runs after the MachineDeployment scale up and scale down.
+			PostUpgrade: func(clusterProxy framework.ClusterProxy, clusterNamespace, _ string) {
+				verifyBMHsAfterOldWorkerDeletion(clusterProxy, clusterNamespace)
+			},
+		},
+	}
+}
 
 // Ironic 35.0 -> Ironic 37.0.
 var _ = Describe("When testing cluster upgrade from releases (v1.13=>current)", Label("clusterctl-upgrade"), func() {
@@ -93,8 +117,14 @@ var _ = Describe("When testing cluster upgrade from releases (v1.13=>current)", 
 			},
 			PostNamespaceCreated: postClusterctlUpgradeNamespaceCreated,
 			PreUpgrade: func(clusterProxy framework.ClusterProxy) {
+				verifyInitProviderImages(clusterProxy, minorVersion)
 				preUpgrade(clusterProxy, bmoToRelease, ironicToRelease, irsoToRelease)
 			},
+			// Runs after the provider upgrade and before the MachineDeployment scale.
+			PostUpgrade: func(clusterProxy framework.ClusterProxy, clusterNamespace, _ string) {
+				markOldWorkerForDeletion(clusterProxy, clusterNamespace)
+			},
+			Upgrades: upgradeToLatestContract(),
 			PreCleanupManagementCluster: func(clusterProxy framework.ClusterProxy) {
 				preCleanupManagementCluster(clusterProxy, ironicToRelease, irsoToRelease)
 			},
@@ -160,8 +190,14 @@ var _ = Describe("When testing cluster upgrade from releases (v1.12=>current)", 
 			},
 			PostNamespaceCreated: postClusterctlUpgradeNamespaceCreated,
 			PreUpgrade: func(clusterProxy framework.ClusterProxy) {
+				verifyInitProviderImages(clusterProxy, minorVersion)
 				preUpgrade(clusterProxy, bmoToRelease, ironicToRelease, irsoToRelease)
 			},
+			// Runs after the provider upgrade and before the MachineDeployment scale.
+			PostUpgrade: func(clusterProxy framework.ClusterProxy, clusterNamespace, _ string) {
+				markOldWorkerForDeletion(clusterProxy, clusterNamespace)
+			},
+			Upgrades: upgradeToLatestContract(),
 			PreCleanupManagementCluster: func(clusterProxy framework.ClusterProxy) {
 				preCleanupManagementCluster(clusterProxy, ironicToRelease, irsoToRelease)
 			},
@@ -474,4 +510,117 @@ func preCleanupManagementCluster(clusterProxy framework.ClusterProxy, ironicRele
 	os.Unsetenv("IPAM_EXTERNALV4_POOL_RANGE_END")
 	os.Unsetenv("IPAM_PROVISIONING_POOL_RANGE_START")
 	os.Unsetenv("IPAM_PROVISIONING_POOL_RANGE_END")
+}
+
+// markOldWorkerForDeletion is the ClusterctlUpgradeSpec PostUpgrade hook. It
+// runs before the MachineDeployment scale up and scale down. It puts the
+// delete-machine annotation on the worker that the initial CAPM3 version
+// created. Then the scale down deletes this worker, and not the new worker.
+func markOldWorkerForDeletion(clusterProxy framework.ClusterProxy, clusterNamespace string) {
+	c := clusterProxy.GetClient()
+
+	By("Marking the worker Machine from the initial CAPM3 version for deletion")
+	machines := &clusterv1.MachineList{}
+	Expect(c.List(ctx, machines, client.InNamespace(clusterNamespace),
+		client.HasLabels{clusterv1.MachineDeploymentNameLabel})).To(Succeed())
+	Expect(machines.Items).To(HaveLen(1), "expected exactly one worker Machine before the scale up")
+
+	machine := &machines.Items[0]
+	oldWorkerMachine = client.ObjectKeyFromObject(machine)
+	oldWorkerMetal3Machine = client.ObjectKey{Namespace: clusterNamespace, Name: machine.Spec.InfrastructureRef.Name}
+
+	patch := client.MergeFrom(machine.DeepCopy())
+	if machine.Annotations == nil {
+		machine.Annotations = map[string]string{}
+	}
+	machine.Annotations[clusterv1.DeleteMachineAnnotation] = ""
+	Expect(c.Patch(ctx, machine, patch)).To(Succeed())
+	Logf("Marked Machine %s (Metal3Machine %s) for deletion", oldWorkerMachine.Name, oldWorkerMetal3Machine.Name)
+	ListBareMetalHosts(ctx, c, client.InNamespace(clusterNamespace))
+}
+
+// verifyBMHsAfterOldWorkerDeletion is the PostUpgrade hook of the upgrade step.
+// It runs after the scale down deleted the worker from markOldWorkerForDeletion.
+// CAPM3 must release the BareMetalHost of that worker and must not delete it.
+// After the upgrade, no BareMetalHost can have a Metal3Machine owner reference,
+// because the garbage collector then deletes the host with the Metal3Machine.
+func verifyBMHsAfterOldWorkerDeletion(clusterProxy framework.ClusterProxy, clusterNamespace string) {
+	c := clusterProxy.GetClient()
+	// The workload cluster uses node-2, node-3 and node-4.
+	const expectedBMHs = 3
+
+	By("Waiting for the old worker Machine and Metal3Machine to be deleted")
+	Eventually(func(g Gomega) {
+		err := c.Get(ctx, oldWorkerMachine, &clusterv1.Machine{})
+		g.Expect(apierrors.IsNotFound(err)).To(BeTrue(), "Machine %s still exists", oldWorkerMachine.Name)
+		err = c.Get(ctx, oldWorkerMetal3Machine, &infrav1.Metal3Machine{})
+		g.Expect(apierrors.IsNotFound(err)).To(BeTrue(), "Metal3Machine %s still exists", oldWorkerMetal3Machine.Name)
+	}, e2eConfig.GetIntervals(specName, "wait-machine-deleting")...).Should(Succeed())
+
+	By("Verifying that no BareMetalHost is deleted together with the old worker")
+	// The garbage collector deletes a dependent object a short time after its owner.
+	Consistently(func(g Gomega) {
+		bmhs := &bmov1alpha1.BareMetalHostList{}
+		g.Expect(c.List(ctx, bmhs, client.InNamespace(clusterNamespace))).To(Succeed())
+		g.Expect(bmhs.Items).To(HaveLen(expectedBMHs), "a BareMetalHost was deleted")
+		for _, bmh := range bmhs.Items {
+			g.Expect(bmh.DeletionTimestamp.IsZero()).To(BeTrue(),
+				"BareMetalHost %s is deleted, owner references: %v", bmh.Name, bmh.OwnerReferences)
+		}
+	}, "1m", "5s").Should(Succeed())
+
+	By("Waiting for the released BareMetalHost to become available")
+	WaitForNumBmhInState(ctx, bmov1alpha1.StateAvailable, WaitForNumInput{
+		Client:    c,
+		Options:   []client.ListOption{client.InNamespace(clusterNamespace)},
+		Replicas:  1,
+		Intervals: e2eConfig.GetIntervals(specName, "wait-bmh-available"),
+	})
+	ListBareMetalHosts(ctx, c, client.InNamespace(clusterNamespace))
+
+	By("Verifying that no BareMetalHost has a Metal3Machine owner reference")
+	Eventually(func(g Gomega) {
+		bmhs := &bmov1alpha1.BareMetalHostList{}
+		g.Expect(c.List(ctx, bmhs, client.InNamespace(clusterNamespace))).To(Succeed())
+		for _, bmh := range bmhs.Items {
+			for _, ref := range bmh.OwnerReferences {
+				gv, err := schema.ParseGroupVersion(ref.APIVersion)
+				g.Expect(err).NotTo(HaveOccurred())
+				g.Expect(gv.Group == infrav1.GroupVersion.Group && ref.Kind == "Metal3Machine").To(BeFalse(),
+					"BareMetalHost %s has owner reference to Metal3Machine %s", bmh.Name, ref.Name)
+			}
+		}
+	}, "2m", "10s").Should(Succeed())
+}
+
+// verifyInitProviderImages makes sure that the management cluster runs the
+// CAPM3 and IPAM controllers of the initial release branch before the upgrade.
+// The release branch manifests set the :main image, so the e2e overlays must
+// override the tag. If they do not, the test starts from main controllers and
+// does not test the upgrade from the old version.
+func verifyInitProviderImages(clusterProxy framework.ClusterProxy, minorVersion string) {
+	By("Verifying that the CAPM3 and IPAM controllers use the release-" + minorVersion + " images")
+	controllers := []struct {
+		namespace, name, image string
+	}{
+		{"capm3-system", "capm3-controller-manager", "quay.io/metal3-io/cluster-api-provider-metal3"},
+		{"metal3-ipam-system", "ipam-controller-manager", "quay.io/metal3-io/ip-address-manager"},
+	}
+	for _, ctrl := range controllers {
+		deployment := &appsv1.Deployment{}
+		Expect(clusterProxy.GetClient().Get(ctx,
+			client.ObjectKey{Namespace: ctrl.namespace, Name: ctrl.name}, deployment)).To(Succeed())
+		expected := ctrl.image + ":release-" + minorVersion
+		found := false
+		for _, container := range deployment.Spec.Template.Spec.Containers {
+			if !strings.HasPrefix(container.Image, ctrl.image+":") && !strings.HasPrefix(container.Image, ctrl.image+"@") {
+				continue
+			}
+			found = true
+			Expect(container.Image).To(Equal(expected),
+				"Deployment %s/%s container %s uses the wrong image", ctrl.namespace, ctrl.name, container.Name)
+		}
+		Expect(found).To(BeTrue(), "Deployment %s/%s has no container with image %s", ctrl.namespace, ctrl.name, ctrl.image)
+		Logf("Deployment %s/%s uses image %s", ctrl.namespace, ctrl.name, expected)
+	}
 }
