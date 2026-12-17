@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"testing"
 
 	bmov1alpha1 "github.com/metal3-io/baremetal-operator/apis/metal3.io/v1alpha1"
 	infrav1 "github.com/metal3-io/cluster-api-provider-metal3/api/v1beta2"
@@ -57,20 +58,43 @@ var (
 //   - 0.9.0:  33.0, 34.0, 35.0
 //   - 0.10.0: 33.0, 34.0, 35.0, 37.0
 //   - 0.11.0: 35.0, 37.0, 38.0
-//   - 0.12.0 (LATEST): 37.0, 38.0, 39.0
+//   - 0.13.0 (LATEST): 38.0, 39.0, 40.0
 //
 // Picking "LATEST" unconditionally breaks older test cases
 // whenever LATEST drops support for the Ironic release they
-// still pin, e.g. IrSO 0.12.0 no longer supports Ironic 35.0.
+// still pin, e.g. IrSO 0.13.0 no longer supports Ironic 37.0.
 func irsoOperatorVersionFor(ironicRelease string) string {
 	switch {
-	case ironicRelease < "32.0":
+	case ironicRelease < "33.0":
 		return "0.8.0"
-	case ironicRelease < "37.0":
-		// Last operator release that still supports pre-37.0 Ironic (e.g. 35.0).
+	case ironicRelease < "35.0":
+		return "0.10.0"
+	case ironicRelease < "38.0":
 		return "0.11.0"
 	default:
 		return "LATEST"
+	}
+}
+
+func TestIRSOOperatorVersionFor(t *testing.T) {
+	for _, tt := range []struct {
+		ironicRelease string
+		operator      string
+	}{
+		{"32.0", "0.8.0"},
+		{"33.0", "0.10.0"},
+		{"34.0", "0.10.0"},
+		{"35.0", "0.11.0"},
+		{"37.0", "0.11.0"},
+		{"38.0", "LATEST"},
+		{"39.0", "LATEST"},
+		{"40.0", "LATEST"},
+		{"MAIN", "LATEST"},
+	} {
+		t.Run(tt.ironicRelease, func(t *testing.T) {
+			g := NewWithT(t)
+			g.Expect(irsoOperatorVersionFor(tt.ironicRelease)).To(Equal(tt.operator))
+		})
 	}
 }
 
