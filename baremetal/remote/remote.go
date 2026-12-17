@@ -38,6 +38,11 @@ func acquireRestConfig(ctx context.Context, c client.Client, cluster *clusterv1.
 			cluster.Name, cluster.Namespace, err)
 	}
 
+	if err = validateKubeconfig(kubeconfig); err != nil {
+		return nil, fmt.Errorf("failed to create client configuration for Cluster %q in namespace %q: %w",
+			cluster.Name, cluster.Namespace, err)
+	}
+
 	restConfig, err := clientcmd.RESTConfigFromKubeConfig(kubeconfig)
 	if err != nil {
 		return nil, fmt.Errorf("failed to create client configuration for Cluster %q in namespace %q: %w",
@@ -45,6 +50,30 @@ func acquireRestConfig(ctx context.Context, c client.Client, cluster *clusterv1.
 	}
 
 	return restConfig, nil
+}
+
+// validateKubeconfig rejects a kubeconfig whose credentials are not carried
+// inline: file paths and plugins would be resolved in this controller.
+func validateKubeconfig(kubeconfig []byte) error {
+	config, err := clientcmd.Load(kubeconfig)
+	if err != nil {
+		return err
+	}
+
+	for name, authInfo := range config.AuthInfos {
+		if authInfo.TokenFile != "" || authInfo.ClientCertificate != "" || authInfo.ClientKey != "" ||
+			authInfo.Exec != nil || authInfo.AuthProvider != nil {
+			return fmt.Errorf("user %q uses a credential file or plugin, only inline credentials are supported", name)
+		}
+	}
+
+	for name, clusterInfo := range config.Clusters {
+		if clusterInfo.CertificateAuthority != "" {
+			return fmt.Errorf("cluster %q uses a certificate authority file, only inline data is supported", name)
+		}
+	}
+
+	return nil
 }
 
 // NewClusterClient creates a new ClusterClient.
