@@ -79,14 +79,14 @@ updates:
   - "ok-to-test"
 ## main branch config ends here
 
-## release-1.14 branch config starts here
+## release-1.15 branch config starts here
 - package-ecosystem: "github-actions"
   directory: "/" # Location of package manifests
   schedule:
     interval: "monthly"
     day: "tuesday"
     time: "03:30" # 3.30am utc
-  target-branch: release-1.14
+  target-branch: release-1.15
   ## group all action bumps into single PR
   groups:
     github-actions:
@@ -113,6 +113,81 @@ updates:
     interval: "weekly"
     day: "tuesday"
     time: "04:00" # 4am utc
+  target-branch: release-1.15
+  ## group all dependencies with a k8s.io prefix into a single PR.
+  groups:
+    kubernetes:
+      patterns: [ "k8s.io/*" ]
+    capi:
+      patterns: [ "sigs.k8s.io/cluster-api", "sigs.k8s.io/cluster-api/*" ]
+    test:
+      patterns: [ "github.com/onsi/*" ]
+    controller-runtime:
+      patterns: [ "sigs.k8s.io/controller-runtime" ]
+    metal3:
+      patterns: [ "github.com/metal3-io/baremetal-operator/apis", "github.com/metal3-io/ip-address-manager/api" ]
+    golang-x:
+      patterns: [ "golang.org/x/*" ]
+    mock:
+      patterns: [ "go.uber.org/mock" ]
+    pflag:
+      patterns: [ "github.com/spf13/pflag" ]
+    go-logr:
+      patterns: [ "github.com/go-logr/*" ]
+    semver:
+      patterns: [ "github.com/blang/semver" ]
+  ignore:
+  # golang.org/x/* only releases minors no patches, so minors have to be allowed
+  - dependency-name: "golang.org/x/*"
+    update-types: [ "version-update:semver-major" ]
+  # ignore ipam, as it needs more than just gomod
+  - dependency-name: "github.com/metal3-io/ip-address-manager/api"
+  # Ignore major and minor bumps for release branch
+  - dependency-name: "*"
+    update-types: [ "version-update:semver-major", "version-update:semver-minor" ]
+  commit-message:
+    prefix: ":seedling:"
+  cooldown:
+    default-days: 3
+  labels:
+  - "ok-to-test"
+
+## release-1.15 branch config ends here
+
+## release-1.14 branch config starts here
+- package-ecosystem: "github-actions"
+  directory: "/" # Location of package manifests
+  schedule:
+    interval: "monthly"
+    day: "tuesday"
+    time: "04:30" # 4.30am utc
+  target-branch: release-1.14
+  ## group all action bumps into single PR
+  groups:
+    github-actions:
+      patterns: [ "*" ]
+  ignore:
+  # Ignore major and minor bumps for release branch
+  - dependency-name: "*"
+    update-types: [ "version-update:semver-major", "version-update:semver-minor" ]
+  cooldown:
+    default-days: 3
+  commit-message:
+    prefix: ":seedling:"
+  labels:
+  - "ok-to-test"
+  # Go
+- package-ecosystem: "gomod"
+  directories:
+  - "/"
+  - "/api"
+  - "/hack/fake-apiserver"
+  - "/hack/tools"
+  - "/test"
+  schedule:
+    interval: "weekly"
+    day: "tuesday"
+    time: "05:00" # 5am utc
   target-branch: release-1.14
   ## group all dependencies with a k8s.io prefix into a single PR.
   groups:
@@ -160,7 +235,7 @@ updates:
   schedule:
     interval: "monthly"
     day: "tuesday"
-    time: "04:30" # 4.30am utc
+    time: "05:30" # 5.30am utc
   target-branch: release-1.13
   ## group all action bumps into single PR
   groups:
@@ -187,7 +262,7 @@ updates:
   schedule:
     interval: "weekly"
     day: "tuesday"
-    time: "05:00" # 5am utc
+    time: "06:00" # 6am utc
   target-branch: release-1.13
   ## group all dependencies with a k8s.io prefix into a single PR.
   groups:
