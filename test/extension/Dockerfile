@@ -23,6 +23,7 @@ RUN cd test && go mod download
 
 # Copy the go source
 COPY test/extension/ test/extension/
+COPY test/metal3util/ test/metal3util/
 
 # Build
 RUN cd test/extension && \

@@ -124,6 +124,21 @@ func (m *DataManager) Reconcile(ctx context.Context) error {
 
 	m.clearError(ctx)
 
+	// Metal3Data objects created by older releases still carry a Metal3Machine
+	// owner reference. Drop the reference.
+	ownerRefs := make([]metav1.OwnerReference, 0, len(m.Data.OwnerReferences))
+	for _, ownerRef := range m.Data.OwnerReferences {
+		gv, err := schema.ParseGroupVersion(ownerRef.APIVersion)
+		if err == nil && ownerRef.Kind == metal3MachineKind && gv.Group == infrav1.GroupVersion.Group {
+			m.Log.Info("Removing stale Metal3Machine owner reference", "ownerName", ownerRef.Name)
+			continue
+		}
+		ownerRefs = append(ownerRefs, ownerRef)
+	}
+	if len(ownerRefs) != len(m.Data.OwnerReferences) {
+		m.Data.OwnerReferences = ownerRefs
+	}
+
 	if err := m.createSecrets(ctx); err != nil {
 		var reconcileError ReconcileError
 		if errors.As(err, &reconcileError) && reconcileError.IsTransient() {
