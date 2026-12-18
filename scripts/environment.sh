@@ -166,5 +166,5 @@ export PROVIDER_ID_FORMAT="metal3://{{ ds.meta_data.providerid }}"
 export EXP_CLUSTER_RESOURCE_SET="true"
 
 # IRSO version
-export IRSOBRANCH="release-0.11"
-export IRSOCOMMIT="v0.11.0"
+export IRSOBRANCH="release-0.13"
+export IRSOCOMMIT="v0.13.0"
