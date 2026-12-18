@@ -135,6 +135,13 @@ if [[ "${GINKGO_FOCUS:-}" == "scalability" ]]; then
   FKAS_TAG=ci make docker-build-fkas
 fi
 
+# Grafana Alloy log shipping is deployed by the e2e suite (SetupBootstrapCluster
+# and the workload cluster setup), once the target clusters exist. Export the CI
+# labels here; they fall back to local/0 for manual runs outside CI.
+export ALLOY_JOB="metal3ci"
+export ALLOY_PIPELINE_ID="${JOB_NAME:-local}"
+export ALLOY_BUILD_NUMBER="${BUILD_NUMBER:-0}"
+
 # Ensure kustomize + envsubst (tooling used below)
 make kustomize envsubst
 export PATH="${REPO_ROOT}/hack/tools/bin:${PATH}"
