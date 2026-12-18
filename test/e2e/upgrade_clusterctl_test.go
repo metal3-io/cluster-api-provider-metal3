@@ -113,7 +113,7 @@ var _ = Describe("When testing cluster upgrade from releases (v1.14=>current)", 
 	ipamInitVersion := minorVersion + ".99"
 
 	BeforeEach(func() {
-		k8sVersion = "v1.37.2"
+		k8sVersion = "v1.38.0"
 		validateGlobals(specName)
 		imageURL, imageChecksum := EnsureImage(e2eConfig, k8sVersion)
 		os.Setenv("IMAGE_RAW_CHECKSUM", imageChecksum)
@@ -209,7 +209,7 @@ var _ = Describe("When testing cluster upgrade from releases (v1.13=>current)", 
 	ipamInitVersion := minorVersion + ".99"
 
 	BeforeEach(func() {
-		k8sVersion = "v1.37.2"
+		k8sVersion = "v1.38.0"
 		validateGlobals(specName)
 		imageURL, imageChecksum := EnsureImage(e2eConfig, k8sVersion)
 		os.Setenv("IMAGE_RAW_CHECKSUM", imageChecksum)
