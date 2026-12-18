@@ -220,6 +220,7 @@ LIBVIRT_POOL_PATH ?= /tmp/pool_capm3
 .PHONY: e2e-substitutions
 e2e-substitutions: $(ENVSUBST)
 	mkdir -p $(E2E_OUT_DIR)/main
+	mkdir -p $(E2E_OUT_DIR)/v1.15
 	mkdir -p $(E2E_OUT_DIR)/v1.14
 	mkdir -p $(E2E_OUT_DIR)/v1.13
 	mkdir -p $(E2E_OUT_DIR)/v1.12
@@ -230,13 +231,13 @@ e2e-substitutions: $(ENVSUBST)
 ## --------------------------------------
 ##@ templates
 E2E_TEMPLATES_DIR ?= $(ROOT_DIR)/test/e2e/data/infrastructure-metal3
-.PHONY: cluster-templates cluster-templates-main cluster-templates-main-v1beta1 cluster-templates-v1.14 cluster-templates-v1.13 cluster-templates-v1.12
-cluster-templates: cluster-templates-main cluster-templates-main-v1beta1 cluster-templates-v1.14 cluster-templates-v1.13 cluster-templates-v1.12
+.PHONY: cluster-templates cluster-templates-main cluster-templates-main-v1beta1 cluster-templates-v1.15 cluster-templates-v1.14 cluster-templates-v1.13 cluster-templates-v1.12
+cluster-templates: cluster-templates-main cluster-templates-main-v1beta1 cluster-templates-v1.15 cluster-templates-v1.14 cluster-templates-v1.13 cluster-templates-v1.12
 	mkdir -p $(ARTIFACTS)/templates
 	cp -r $(E2E_OUT_DIR)/. $(ARTIFACTS)/templates/
 
-.PHONY: clusterclass-templates clusterclass-templates-main clusterclass-templates-v1.14 clusterclass-templates-v1.13 clusterclass-templates-v1.12
-clusterclass-templates: clusterclass-templates-main clusterclass-templates-v1.14 clusterclass-templates-v1.13 clusterclass-templates-v1.12
+.PHONY: clusterclass-templates clusterclass-templates-main clusterclass-templates-v1.15 clusterclass-templates-v1.14 clusterclass-templates-v1.13 clusterclass-templates-v1.12
+clusterclass-templates: clusterclass-templates-main clusterclass-templates-v1.15 clusterclass-templates-v1.14 clusterclass-templates-v1.13 clusterclass-templates-v1.12
 	mkdir -p $(ARTIFACTS)/templates
 	cp -r $(E2E_OUT_DIR)/. $(ARTIFACTS)/templates/
 
@@ -274,6 +275,21 @@ clusterclass-templates-main: $(KUSTOMIZE) ## Generate cluster templates
 	$(KUSTOMIZE) build $(E2E_TEMPLATES_DIR)/main/clusterclass-template-upgrade-workload > $(E2E_OUT_DIR)/main/cluster-template-upgrade-workload.yaml
 	$(KUSTOMIZE) build $(E2E_TEMPLATES_DIR)/main/clusterclass > $(E2E_OUT_DIR)/main/clusterclass.yaml
 
+.PHONY: cluster-templates-v1.15
+cluster-templates-v1.15: $(KUSTOMIZE) ## Generate cluster templates
+	mkdir -p $(E2E_OUT_DIR)/v1.15
+	$(KUSTOMIZE) build $(E2E_TEMPLATES_DIR)/v1.15/cluster-template-ubuntu > $(E2E_OUT_DIR)/v1.15/cluster-template-ubuntu.yaml
+	$(KUSTOMIZE) build $(E2E_TEMPLATES_DIR)/v1.15/cluster-template-centos > $(E2E_OUT_DIR)/v1.15/cluster-template-centos.yaml
+	$(KUSTOMIZE) build $(E2E_TEMPLATES_DIR)/v1.15/cluster-template-centos-fake > $(E2E_OUT_DIR)/v1.15/cluster-template-centos-fake.yaml
+	$(KUSTOMIZE) build $(E2E_TEMPLATES_DIR)/v1.15/clusterclass-metal3 > $(E2E_OUT_DIR)/v1.15/clusterclass-metal3.yaml
+	$(KUSTOMIZE) build $(E2E_TEMPLATES_DIR)/v1.15/cluster-template-upgrade-workload > $(E2E_OUT_DIR)/v1.15/cluster-template-upgrade-workload.yaml
+	$(KUSTOMIZE) build $(E2E_TEMPLATES_DIR)/v1.15/cluster-template-centos-md-remediation > $(E2E_OUT_DIR)/v1.15/cluster-template-centos-md-remediation.yaml
+	$(KUSTOMIZE) build $(E2E_TEMPLATES_DIR)/v1.15/cluster-template-ubuntu-md-remediation > $(E2E_OUT_DIR)/v1.15/cluster-template-ubuntu-md-remediation.yaml
+	$(KUSTOMIZE) build $(E2E_TEMPLATES_DIR)/v1.15/cluster-template-opensuse-leap > $(E2E_OUT_DIR)/v1.15/cluster-template-opensuse-leap.yaml
+	$(KUSTOMIZE) build $(E2E_TEMPLATES_DIR)/v1.15/cluster-template-ubuntu-md-taints > $(E2E_OUT_DIR)/v1.15/cluster-template-ubuntu-md-taints.yaml
+	$(KUSTOMIZE) build $(E2E_TEMPLATES_DIR)/v1.15/cluster-template-centos-md-taints > $(E2E_OUT_DIR)/v1.15/cluster-template-centos-md-taints.yaml
+	touch $(E2E_OUT_DIR)/v1.15/clusterclass.yaml
+
 .PHONY: cluster-templates-v1.14
 cluster-templates-v1.14: $(KUSTOMIZE) ## Generate cluster templates
 	mkdir -p $(E2E_OUT_DIR)/v1.14
@@ -309,6 +325,14 @@ cluster-templates-v1.12: $(KUSTOMIZE) ## Generate cluster templates
 	$(KUSTOMIZE) build $(E2E_TEMPLATES_DIR)/v1.12/cluster-template-centos-md-remediation > $(E2E_OUT_DIR)/v1.12/cluster-template-centos-md-remediation.yaml
 	$(KUSTOMIZE) build $(E2E_TEMPLATES_DIR)/v1.12/cluster-template-ubuntu-md-remediation > $(E2E_OUT_DIR)/v1.12/cluster-template-ubuntu-md-remediation.yaml
 	touch $(E2E_OUT_DIR)/v1.12/clusterclass.yaml
+
+.PHONY: clusterclass-templates-v1.15
+clusterclass-templates-v1.15: $(KUSTOMIZE) ## Generate cluster templates
+	mkdir -p $(E2E_OUT_DIR)/v1.15
+	$(KUSTOMIZE) build $(E2E_TEMPLATES_DIR)/v1.15/clusterclass-template-ubuntu > $(E2E_OUT_DIR)/v1.15/cluster-template-ubuntu.yaml
+	$(KUSTOMIZE) build $(E2E_TEMPLATES_DIR)/v1.15/clusterclass-template-centos > $(E2E_OUT_DIR)/v1.15/cluster-template-centos.yaml
+	$(KUSTOMIZE) build $(E2E_TEMPLATES_DIR)/v1.15/clusterclass-template-upgrade-workload > $(E2E_OUT_DIR)/v1.15/cluster-template-upgrade-workload.yaml
+	$(KUSTOMIZE) build $(E2E_TEMPLATES_DIR)/v1.15/clusterclass > $(E2E_OUT_DIR)/v1.15/clusterclass.yaml
 
 .PHONY: clusterclass-templates-v1.14
 clusterclass-templates-v1.14: $(KUSTOMIZE) ## Generate cluster templates
