@@ -348,6 +348,15 @@ var _ = Describe("Metal3LabelSync controller", func() {
 				APIVersion: infrav1.GroupVersion.String(),
 			},
 		}
+		crossNamespaceName := "other-namespace"
+		crossNamespaceConsumerRefSpec := bmov1alpha1.BareMetalHostSpec{
+			ConsumerRef: &corev1.ObjectReference{
+				Name:       metal3machineName,
+				Namespace:  crossNamespaceName,
+				Kind:       metal3MachineKind,
+				APIVersion: infrav1.GroupVersion.String(),
+			},
+		}
 		annotation := map[string]string{
 			"metal3.io/metal3-label-sync-prefixes": "foo.metal3.io",
 		}
@@ -456,31 +465,40 @@ var _ = Describe("Metal3LabelSync controller", func() {
 				host:          newBareMetalHost(baremetalhostName, &wrongKindConsumerRefSpec, nil, testLabels, false),
 				metal3Machine: newMetal3Machine(metal3machineName, m3mObjectMetaWithOwnerRef(), nil, nil, false),
 			}),
+			Entry("ConsumerRef pointing to another namespace", testCaseReconcile{
+				// A complete, valid chain exists in the other namespace. The controller
+				// must not follow the cross-namespace ConsumerRef and sync labels to it.
+				host:          newBareMetalHost(baremetalhostName, &crossNamespaceConsumerRefSpec, nil, testLabels, false),
+				metal3Machine: withNamespace(newMetal3Machine(metal3machineName, m3mObjectMeta(), nil, nil, false), crossNamespaceName),
+				machine:       withNamespace(newMachine(clusterName, machineName, metal3machineName, nodeName), crossNamespaceName),
+				cluster:       withNamespace(newCluster(clusterName, nil, nil), crossNamespaceName),
+				metal3Cluster: withNamespace(newMetal3Cluster(metal3ClusterName, bmcOwnerRef(), bmcSpec(), nil, annotation, false), crossNamespaceName),
+			}),
 			Entry("Could not find associated Metal3Machine", testCaseReconcile{
 				host:          newBareMetalHost(baremetalhostName, &metal3MachineSpec, nil, testLabels, false),
 				expectRequeue: true,
 			}),
 			Entry("Could not find Machine object", testCaseReconcile{
 				host:          newBareMetalHost(baremetalhostName, &metal3MachineSpec, nil, testLabels, false),
-				metal3Machine: newMetal3Machine(metal3machineName, m3mObjectMetaWithOwnerRef(), nil, nil, false),
+				metal3Machine: newMetal3Machine(metal3machineName, m3mObjectMeta(), nil, nil, false),
 				expectError:   true,
 			}),
 			Entry("Could not find Node Ref", testCaseReconcile{
 				host:          newBareMetalHost(baremetalhostName, &metal3MachineSpec, nil, testLabels, false),
-				metal3Machine: newMetal3Machine(metal3machineName, m3mObjectMetaWithOwnerRef(), nil, nil, false),
+				metal3Machine: newMetal3Machine(metal3machineName, m3mObjectMeta(), nil, nil, false),
 				machine:       newMachine(clusterName, machineName, metal3machineName, ""),
 				expectRequeue: true,
 			}),
 			Entry("Error fetching cluster", testCaseReconcile{
 				host:          newBareMetalHost(baremetalhostName, &metal3MachineSpec, nil, testLabels, false),
-				metal3Machine: newMetal3Machine(metal3machineName, m3mObjectMetaWithOwnerRef(), nil, nil, false),
+				metal3Machine: newMetal3Machine(metal3machineName, m3mObjectMeta(), nil, nil, false),
 				machine:       newMachine(clusterName, machineName, metal3machineName, nodeName),
 				expectError:   true,
 				expectRequeue: true,
 			}),
 			Entry("Error fetching Metal3Cluster", testCaseReconcile{
 				host:          newBareMetalHost(baremetalhostName, &metal3MachineSpec, nil, testLabels, false),
-				metal3Machine: newMetal3Machine(metal3machineName, m3mObjectMetaWithOwnerRef(), nil, nil, false),
+				metal3Machine: newMetal3Machine(metal3machineName, m3mObjectMeta(), nil, nil, false),
 				machine:       newMachine(clusterName, machineName, metal3machineName, nodeName),
 				cluster:       newCluster(clusterName, nil, nil),
 				expectError:   true,
@@ -488,7 +506,7 @@ var _ = Describe("Metal3LabelSync controller", func() {
 			}),
 			Entry("Cluster is paused", testCaseReconcile{
 				host:          newBareMetalHost(baremetalhostName, &metal3MachineSpec, nil, testLabels, false),
-				metal3Machine: newMetal3Machine(metal3machineName, m3mObjectMetaWithOwnerRef(), nil, nil, false),
+				metal3Machine: newMetal3Machine(metal3machineName, m3mObjectMeta(), nil, nil, false),
 				machine:       newMachine(clusterName, machineName, metal3machineName, nodeName),
 				cluster:       newCluster(clusterName, &cluserCapiSpec, nil),
 				metal3Cluster: newMetal3Cluster(metal3ClusterName, bmcOwnerRef(), bmcSpec(), nil, annotation, false),
@@ -496,23 +514,46 @@ var _ = Describe("Metal3LabelSync controller", func() {
 			}),
 			Entry("Nil annotations", testCaseReconcile{
 				host:          newBareMetalHost(baremetalhostName, &metal3MachineSpec, nil, testLabels, false),
-				metal3Machine: newMetal3Machine(metal3machineName, m3mObjectMetaWithOwnerRef(), nil, nil, false),
+				metal3Machine: newMetal3Machine(metal3machineName, m3mObjectMeta(), nil, nil, false),
 				machine:       newMachine(clusterName, machineName, metal3machineName, nodeName),
 				cluster:       newCluster(clusterName, nil, nil),
 				metal3Cluster: newMetal3Cluster(metal3ClusterName, bmcOwnerRef(), bmcSpec(), nil, nil, false),
 			}),
 			Entry("No annotation for the prefixes found on Metal3Cluster", testCaseReconcile{
 				host:          newBareMetalHost(baremetalhostName, &metal3MachineSpec, nil, testLabels, false),
-				metal3Machine: newMetal3Machine(metal3machineName, m3mObjectMetaWithOwnerRef(), nil, nil, false),
+				metal3Machine: newMetal3Machine(metal3machineName, m3mObjectMeta(), nil, nil, false),
 				machine:       newMachine(clusterName, machineName, metal3machineName, nodeName),
 				cluster:       newCluster(clusterName, nil, nil),
 				metal3Cluster: newMetal3Cluster(metal3ClusterName, bmcOwnerRef(), bmcSpec(), nil, incorrectAnnotation, false),
+			}),
+			Entry("Metal3Machine does not reference the BareMetalHost", testCaseReconcile{
+				host:          newBareMetalHost(baremetalhostName, &metal3MachineSpec, nil, testLabels, false),
+				metal3Machine: newMetal3Machine(metal3machineName, m3mObjectMetaWithOwnerRef(), nil, nil, false),
+				machine:       newMachine(clusterName, machineName, metal3machineName, nodeName),
+				cluster:       newCluster(clusterName, nil, nil),
+				metal3Cluster: newMetal3Cluster(metal3ClusterName, bmcOwnerRef(), bmcSpec(), nil, annotation, false),
+				expectRequeue: true,
+			}),
+			Entry("Metal3Machine host annotation names another BareMetalHost", testCaseReconcile{
+				// The ConsumerRef points to a Metal3Machine in the same namespace
+				// with a complete, valid chain, but that Metal3Machine belongs to
+				// another host. The controller must not sync this host's labels to
+				// the other host's Node.
+				host: newBareMetalHost(baremetalhostName, &metal3MachineSpec, nil, testLabels, false),
+				metal3Machine: func() *infrav1.Metal3Machine {
+					meta := m3mObjectMeta()
+					meta.Annotations[baremetal.HostAnnotation] = namespaceName + "/other-host"
+					return newMetal3Machine(metal3machineName, meta, nil, nil, false)
+				}(),
+				machine:       newMachine(clusterName, machineName, metal3machineName, nodeName),
+				cluster:       newCluster(clusterName, nil, nil),
+				metal3Cluster: newMetal3Cluster(metal3ClusterName, bmcOwnerRef(), bmcSpec(), nil, annotation, false),
 			}),
 			Entry("No errors", testCaseReconcile{
 				host:          newBareMetalHost(baremetalhostName, &metal3MachineSpec, nil, testLabels, false),
 				machine:       newMachine(clusterName, machineName, metal3machineName, nodeName),
 				debug:         true,
-				metal3Machine: newMetal3Machine(metal3machineName, m3mObjectMetaWithOwnerRef(), nil, nil, false),
+				metal3Machine: newMetal3Machine(metal3machineName, m3mObjectMeta(), nil, nil, false),
 				cluster:       newCluster(clusterName, nil, nil),
 				metal3Cluster: newMetal3Cluster(metal3ClusterName, bmcOwnerRef(), bmcSpec(), nil, annotation, false),
 				expectRequeue: true,
