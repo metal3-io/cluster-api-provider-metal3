@@ -128,8 +128,8 @@ The e2e tests use the following Kubernetes version variables:
 | Variable | Purpose | Example | Used In |
 |----------|---------|---------|---------|
 | `KUBERNETES_VERSION` | Latest/target Kubernetes version | v1.38.0 | All tests |
-| `KUBERNETES_VERSION_UPGRADE_FROM` | Starting version for minor upgrades | v1.35.6 | k8s-upgrade, ip-reuse, scalability |
-| `KUBERNETES_VERSION_PATCH_TO` | Target version for patch upgrades | v1.35.6 | node-reuse (patch upgrade tests) |
+| `KUBERNETES_VERSION_UPGRADE_FROM` | Starting version for minor upgrades | v1.37.2 | k8s-upgrade, ip-reuse, scalability |
+| `KUBERNETES_VERSION_PATCH_TO` | Target version for patch upgrades | v1.37.2 | node-reuse (patch upgrade tests) |
 | `KUBERNETES_N0_VERSION` | Starting version for N+3 upgrade | v1.35.6 | k8s-upgrade-n3 |
 | `KUBERNETES_N1_VERSION` | N+1 version for N+3 upgrade | v1.36.2 | k8s-upgrade-n3 |
 | `KUBERNETES_N2_VERSION` | N+2 version for N+3 upgrade | v1.37.2 | k8s-upgrade-n3 |
