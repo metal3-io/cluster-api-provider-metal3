@@ -258,6 +258,7 @@ IRSO_OPERATOR_OVERLAYS=(
   "${REPO_ROOT}/test/e2e/data/ironic-standalone-operator/operator/overlays/release-0.9.0"
   "${REPO_ROOT}/test/e2e/data/ironic-standalone-operator/operator/overlays/release-0.10.0"
   "${REPO_ROOT}/test/e2e/data/ironic-standalone-operator/operator/overlays/release-0.11.0"
+  "${REPO_ROOT}/test/e2e/data/ironic-standalone-operator/operator/overlays/release-0.13.0"
 )
 
 # Snapshot the tracked overlay/data directories before mutating them in place
