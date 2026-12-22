@@ -39,6 +39,7 @@ Metal3.
 | v1beta1       | v1beta2             | v1.12.X       |  v1.12.X       |
 | v1beta2       | v1beta2             | v1.13.X       |  v1.13.X       |
 | v1beta2       | v1beta2             | v1.14.X       |  v1.14.X       |
+| v1beta2       | v1beta2             | v1.15.X       |  v1.15.X       |
 
 ## Deploying the metal3 provider
 
@@ -157,6 +158,13 @@ To trigger e2e tests on a PR, use the following phrases:
 - **/test metal3-centos-e2e-integration-test-main** runs integration e2e
   tests with CAPM3 API version v1beta2 and branch main on CentOS
 
+Release-1.15 branch:
+
+- **/test metal3-ubuntu-e2e-integration-test-release-1-15** runs integration e2e
+  tests with CAPM3 API version v1beta2 and branch release-1.15 on Ubuntu
+- **/test metal3-centos-e2e-integration-test-release-1-15** runs integration e2e
+  tests with CAPM3 API version v1beta2 and branch release-1.15 on CentOS
+
 Release-1.14 branch:
 
 - **/test metal3-ubuntu-e2e-integration-test-release-1-14** runs integration e2e
@@ -171,13 +179,6 @@ Release-1.13 branch:
 - **/test metal3-centos-e2e-integration-test-release-1-13** runs integration e2e
   tests with CAPM3 API version v1beta2 and branch release-1.13 on CentOS
 
-Release-1.12 branch:
-
-- **/test metal3-ubuntu-e2e-integration-test-release-1-12** runs integration e2e
-  tests with CAPM3 API version v1beta1 and branch release-1.12 on Ubuntu
-- **/test metal3-centos-e2e-integration-test-release-1-12** runs integration e2e
-  tests with CAPM3 API version v1beta1 and branch release-1.12 on CentOS
-
 ### Basic tests
 
 Unlike integration tests, basic tests focus on the target cluster creation
@@ -185,12 +186,12 @@ without involving pivoting from the bootstrap cluster. To run basic tests use:
 
 - **/test metal3-ubuntu-e2e-basic-test-main** runs basic e2e tests with main
   branch on Ubuntu
+- **/test metal3-centos-e2e-basic-test-release-1-15** runs basic e2e tests on
+  release-1.15 branch with CentOS
 - **/test metal3-centos-e2e-basic-test-release-1-14** runs basic e2e tests on
   release-1.14 branch with CentOS
 - **/test metal3-centos-e2e-basic-test-release-1-13** runs basic e2e tests on
   release-1.13 branch with CentOS
-- **/test metal3-centos-e2e-basic-test-release-1-12** runs basic e2e tests on
-  release-1.12 branch with CentOS
 
 ### Feature tests
 
@@ -208,6 +209,27 @@ On main branch:
   based feature tests with CAPM3 API version v1beta2 and branch main on CentOS
 - **/test metal3-centos-e2e-feature-test-main-features** runs e2e non pivot based
   feature tests with CAPM3 API version v1beta2 and branch main on CentOS
+
+Release-1.15 branch:
+
+- **/test metal3-ubuntu-e2e-feature-test-release-1-15-pivoting** runs e2e pivot
+  based feature tests with CAPM3 API version v1beta2 and branch release-1.15
+  on Ubuntu
+- **/test metal3-ubuntu-e2e-feature-test-release-1-15-remediation** runs e2e
+  remediation based feature tests with CAPM3 API version v1beta2 and branch
+  release-1.15 on Ubuntu
+- **/test metal3-ubuntu-e2e-feature-test-release-1-15-features** runs e2e non
+  pivot based feature tests with CAPM3 API version v1beta2 and branch release-1.15
+  on Ubuntu
+- **/test metal3-centos-e2e-feature-test-release-1-15-pivoting** runs e2e pivot
+  based feature tests with CAPM3 API version v1beta2 and branch release-1.15 on
+  CentOS
+- **/test metal3-centos-e2e-feature-test-release-1-15-remediation** runs e2e
+  remediation based feature tests with CAPM3 API version v1beta2 and branch
+  release-1.15 on CentOS
+- **/test metal3-centos-e2e-feature-test-release-1-15-features** runs e2e non
+  pivot based feature tests with CAPM3 API version v1beta2 and branch
+  release-1.15 on CentOS
 
 Release-1.14 branch:
 
@@ -251,27 +273,6 @@ Release-1.13 branch:
   pivot based feature tests with CAPM3 API version v1beta2 and branch
   release-1.13 on CentOS
 
-Release-1.12 branch:
-
-- **/test metal3-ubuntu-e2e-feature-test-release-1-12-pivoting** runs e2e pivot
-  based feature tests with CAPM3 API version v1beta1 and branch release-1.12
-  on Ubuntu
-- **/test metal3-ubuntu-e2e-feature-test-release-1-12-remediation** runs e2e
-  remediation based feature tests with CAPM3 API version v1beta1 and branch
-  release-1.12 on Ubuntu
-- **/test metal3-ubuntu-e2e-feature-test-release-1-12-features** runs e2e non
-  pivot based feature tests with CAPM3 API version v1beta1 and branch release-1.12
-  on Ubuntu
-- **/test metal3-centos-e2e-feature-test-release-1-12-pivoting** runs e2e pivot
-  based feature tests with CAPM3 API version v1beta1 and branch release-1.12 on
-  CentOS
-- **/test metal3-centos-e2e-feature-test-release-1-12-remediation** runs e2e
-  remediation based feature tests with CAPM3 API version v1beta1 and branch
-  release-1.12 on CentOS
-- **/test metal3-centos-e2e-feature-test-release-1-12-features** runs e2e non
-  pivot based feature tests with CAPM3 API version v1beta1 and branch
-  release-1.12 on CentOS
-
 ### Upgrade tests
 
 #### Clusterctl upgrade tests
@@ -282,14 +283,14 @@ We run upgrade test on main branch from different releases:
 - **/test metal3-e2e-clusterctl-upgrade-test-main** runs e2e clusterctl
   upgrade tests on main with Ubuntu
 
+- **/test metal3-e2e-clusterctl-upgrade-test-release-1-15** runs e2e clusterctl
+  upgrade tests on release-1.15 with Ubuntu
+
 - **/test metal3-e2e-clusterctl-upgrade-test-release-1-14** runs e2e clusterctl
   upgrade tests on release-1.14 with Ubuntu
 
 - **/test metal3-e2e-clusterctl-upgrade-test-release-1-13** runs e2e clusterctl
   upgrade tests on release-1.13 with Ubuntu
-
-- **/test metal3-e2e-clusterctl-upgrade-test-release-1-12** runs e2e clusterctl
-  upgrade tests on release-1.12 with Ubuntu
 
 #### K8s upgrade tests
 
@@ -301,7 +302,6 @@ The trigger takes the format:
 - **/test metal3-e2e-1-37-1-38-upgrade-test-release-1-15**
 - **/test metal3-e2e-1-36-1-37-upgrade-test-release-1-14**
 - **/test metal3-e2e-1-35-1-36-upgrade-test-release-1-13**
-- **/test metal3-e2e-1-34-1-35-upgrade-test-release-1-12**
 
 Note:
 
