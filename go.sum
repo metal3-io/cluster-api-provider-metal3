@@ -133,8 +133,8 @@ github.com/kylelemons/godebug v1.1.0 h1:RPNrshWIDI6G2gRW9EHilWtl7Z6Sb1BR0xunSBf0
 github.com/kylelemons/godebug v1.1.0/go.mod h1:9/0rRGxNHcop5bhtWyNeEfOS8JIWk580+fNqagV/RAw=
 github.com/maruel/natural v1.1.1 h1:Hja7XhhmvEFhcByqDoHz9QZbkWey+COd9xWfCfn1ioo=
 github.com/maruel/natural v1.1.1/go.mod h1:v+Rfd79xlw1AgVBjbO0BEQmptqb5HvL/k9GRHB7ZKEg=
-github.com/metal3-io/baremetal-operator/apis v0.14.3 h1:mnNJYYo6i/OXa9a8JN0mlXwpY4hTImGKFrZc0vMHFag=
-github.com/metal3-io/baremetal-operator/apis v0.14.3/go.mod h1:GIkwyjTCXDyotPS6t9rrMj/JvJiw+zsPJTOKfVGip24=
+github.com/metal3-io/baremetal-operator/apis v0.14.4 h1:QXtP8pJGOLmTp75XgTerys2qzEo2IU5ayPbu9YGE7Fk=
+github.com/metal3-io/baremetal-operator/apis v0.14.4/go.mod h1:m3AFFDjAyfMBV7gkXhiRxT1e+B3SuYG0C93Ko5zt29Y=
 github.com/metal3-io/ip-address-manager/api v1.14.3 h1:Ncs2vamP3Q4jAOqb64WWjudmcGHwv14ohZidxUgWY+g=
 github.com/metal3-io/ip-address-manager/api v1.14.3/go.mod h1:ovwJt6hwAgX72yM5m167nlVvJcigu2saN8JXRKJYSIU=
 github.com/mfridman/tparse v0.18.0 h1:wh6dzOKaIwkUGyKgOntDW4liXSo37qg5AXbIhkMV3vE=
