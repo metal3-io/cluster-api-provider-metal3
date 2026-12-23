@@ -280,8 +280,8 @@ github.com/metal3-io/baremetal-operator/apis v0.14.3 h1:mnNJYYo6i/OXa9a8JN0mlXwp
 github.com/metal3-io/baremetal-operator/apis v0.14.3/go.mod h1:GIkwyjTCXDyotPS6t9rrMj/JvJiw+zsPJTOKfVGip24=
 github.com/metal3-io/ip-address-manager/api v1.14.3 h1:Ncs2vamP3Q4jAOqb64WWjudmcGHwv14ohZidxUgWY+g=
 github.com/metal3-io/ip-address-manager/api v1.14.3/go.mod h1:ovwJt6hwAgX72yM5m167nlVvJcigu2saN8JXRKJYSIU=
-github.com/metal3-io/ironic-standalone-operator/api v0.10.0 h1:6bWAQ5PwYuuKzvMlBH+lu8jIMjYArRjCfDVcacGOQcQ=
-github.com/metal3-io/ironic-standalone-operator/api v0.10.0/go.mod h1:eVVRnDV8Hue5vkUZPUcfrFaAJn1oV7WBU0JykbIdXzA=
+github.com/metal3-io/ironic-standalone-operator/api v0.10.1 h1:55kJyPW3qqZoWxwPyCTfRs7Nlq33hYpey8uOmI9iiFE=
+github.com/metal3-io/ironic-standalone-operator/api v0.10.1/go.mod h1:T+YUWbgCNsRjKYOPxu03jlC9QWFOJrR4Wp/ZGmN/0Bs=
 github.com/mfridman/tparse v0.18.0 h1:wh6dzOKaIwkUGyKgOntDW4liXSo37qg5AXbIhkMV3vE=
 github.com/mfridman/tparse v0.18.0/go.mod h1:gEvqZTuCgEhPbYk/2lS3Kcxg1GmTxxU7kTC8DvP0i/A=
 github.com/miekg/dns v1.1.57 h1:Jzi7ApEIzwEPLHWRcafCN9LZSBbqQpxjt/wpgvg7wcM=
