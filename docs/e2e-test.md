@@ -195,6 +195,7 @@ in the bootstrap cluster either before pivoting or after re-pivoting.
 
 | tests          | CAPM3 from             | CAPM3 to  | CAPI from             | CAPI to         |
 | ---------------| ---------------------- | --------- | --------------------- |---------------- |
+| v1.15=>current | v1.15 latest patch     | main      | v1.15 latest patch    | latest release  |
 | v1.14=>current | v1.14 latest patch     | main      | v1.14 latest patch    | latest release  |
 | v1.13=>current | v1.13 latest patch     | main      | v1.13 latest patch    | latest release  |
 
@@ -223,10 +224,6 @@ Release 1.14 branch k8s-ugprade test:
 Release 1.13 branch k8s-upgrade test:
 
 - `v1.35` => `v1.36`
-
-Release 1.12 branch k8s-upgrade test:
-
-- `v1.34` => `v1.35`
 
 When Kubernetes 1.39 is released, k8s-upgrade `v1.38` => `v1.39` will be
 supported in latest release branch and main branch.
