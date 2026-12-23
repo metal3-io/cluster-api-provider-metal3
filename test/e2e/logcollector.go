@@ -281,18 +281,31 @@ func FetchClusterLogs(clusterProxy framework.ClusterProxy, outputPath string) er
 				return fmt.Errorf("couldn't write to file: %w", err)
 			}
 
-			// Get containers of the Pod
-			for _, container := range pod.Spec.Containers {
+			restartCounts := map[string]int32{}
+			for _, status := range slices.Concat(pod.Status.InitContainerStatuses, pod.Status.ContainerStatuses) {
+				restartCounts[status.Name] = status.RestartCount
+			}
+
+			// Get containers of the Pod, init containers included
+			for _, container := range slices.Concat(pod.Spec.InitContainers, pod.Spec.Containers) {
 				// Create a directory for each container
 				containerDir := filepath.Join(podDir, container.Name)
 				if err := os.MkdirAll(containerDir, 0o750); err != nil {
 					return fmt.Errorf("couldn't create directory: %w", err)
 				}
 
-				err := CollectContainerLogs(ctx, namespace.Name, pod.Name, container.Name, clientset, containerDir)
+				err := CollectContainerLogs(ctx, namespace.Name, pod.Name, container.Name, false, clientset, containerDir)
 				if err != nil {
 					Logf("Error %v.", err)
-					continue
+				}
+
+				// The reason a crashlooping container exits is in the logs of its
+				// previous instance.
+				if restartCounts[container.Name] > 0 {
+					err = CollectContainerLogs(ctx, namespace.Name, pod.Name, container.Name, true, clientset, containerDir)
+					if err != nil {
+						Logf("Error %v.", err)
+					}
 				}
 			}
 		}
@@ -302,13 +315,19 @@ func FetchClusterLogs(clusterProxy framework.ClusterProxy, outputPath string) er
 }
 
 // CollectContainerLogs fetches logs from a specific container in a pod and
-// writes them to a file.
-func CollectContainerLogs(ctx context.Context, namespace string, podName string, containerName string, clientset *kubernetes.Clientset, outputPath string) error {
+// writes them to a file. With previous set, it fetches the logs of the previous
+// instance of the container instead.
+func CollectContainerLogs(ctx context.Context, namespace string, podName string, containerName string, previous bool, clientset *kubernetes.Clientset, outputPath string) error {
 	// Get logs of a container
 	// Does the same thing as:
 	// kubectl --kubeconfig="${KUBECONFIG_WORKLOAD}" logs -n "${NAMESPACE}" "${POD}" "${CONTAINER}"
 	podLogOptions := corev1.PodLogOptions{
 		Container: containerName,
+		Previous:  previous,
+	}
+	fileName := "stdout.log"
+	if previous {
+		fileName = "previous.log"
 	}
 	podLogs, err := clientset.CoreV1().Pods(namespace).GetLogs(podName, &podLogOptions).Stream(ctx)
 	if err != nil {
@@ -324,7 +343,7 @@ func CollectContainerLogs(ctx context.Context, namespace string, podName string,
 	}
 	podStr := buf.String()
 
-	err = writeToFile([]byte(podStr), "stdout.log", outputPath)
+	err = writeToFile([]byte(podStr), fileName, outputPath)
 	if err != nil {
 		return fmt.Errorf("couldn't write to file: %w", err)
 	}
