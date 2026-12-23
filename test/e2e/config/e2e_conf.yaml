@@ -353,7 +353,7 @@ variables:
   PROVIDER_ID_FORMAT: "metal3://{{ ds.meta_data.providerid }}"
   CNI_PROVIDER: "${CNI_PROVIDER:-calico}"
   CALICO_VERSION: "${CALICO_VERSION:-v3.30.3}"
-  CILIUM_VERSION: "${CILIUM_VERSION:-v1.18.0}"
+  CILIUM_VERSION: "${CILIUM_VERSION:-v1.18.17}"
   # Pin CertManager for upgrade tests
   CERT_MANAGER_RELEASE: v1.17.1
   # Default vars for the template, those values could be overridden by the env-vars.
