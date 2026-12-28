@@ -171,8 +171,8 @@ if [[ "${CAPM3RELEASEBRANCH}" == release-* ]]; then
   export BARE_METAL_OPERATOR_IMAGE="${BARE_METAL_OPERATOR_IMAGE:-quay.io/metal3-io/baremetal-operator:release-0.15}"
   export IRONIC_IMAGE="${IRONIC_IMAGE:-quay.io/metal3-io/ironic:release-39.0}"
   export IRSO_IRONIC_VERSION="${IRSO_IRONIC_VERSION:-39.0}"
-  export IPA_DOWNLOADER_IMAGE="${IPA_DOWNLOADER_IMAGE:-registry.nordix.org/quay-io-proxy/metal3-io/ironic-ipa-downloader:latest}"
-  export IRONIC_KEEPALIVED_IMAGE="${IRONIC_KEEPALIVED_IMAGE:-registry.nordix.org/quay-io-proxy/metal3-io/keepalived:latest}"
+  export IPA_DOWNLOADER_IMAGE="${IPA_DOWNLOADER_IMAGE:-quay.io/metal3-io/ironic-ipa-downloader:latest}"
+  export IRONIC_KEEPALIVED_IMAGE="${IRONIC_KEEPALIVED_IMAGE:-quay.io/metal3-io/keepalived:latest}"
   export IPA_BRANCH="${IPA_BRANCH:-master}"
 else
   export BARE_METAL_OPERATOR_IMAGE="${BARE_METAL_OPERATOR_IMAGE:-quay.io/metal3-io/baremetal-operator:main}"
