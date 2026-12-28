@@ -477,6 +477,14 @@ func (m *MachineManager) mustStayInFailureDomain() bool {
 	return !EnableFailureDomainFallback || m.failureDomainMapped
 }
 
+func externallyProvisioned(host *bmov1alpha1.BareMetalHost) bool {
+	return host.Spec.ExternallyProvisioned || host.Status.Provisioning.State == bmov1alpha1.StateExternallyProvisioned
+}
+
+func externallyProvisionedError(host *bmov1alpha1.BareMetalHost) error {
+	return WithTransientError(fmt.Errorf("BareMetalHost %s/%s is externally provisioned", host.Namespace, host.Name), requeueAfter)
+}
+
 // Associate associates a machine and is invoked by the Machine Controller.
 func (m *MachineManager) Associate(ctx context.Context) (string, error) {
 	// Parallel attempts to associate is problematic since the same BMH
@@ -544,6 +552,10 @@ func (m *MachineManager) Associate(ctx context.Context) (string, error) {
 			LogFieldMetal3Machine, m.Metal3Machine.Name,
 			LogFieldHost, host.Name,
 			LogFieldNamespace, host.Namespace)
+	}
+
+	if externallyProvisioned(host) {
+		return "", externallyProvisionedError(host)
 	}
 
 	// A machine bootstrap not ready case is caught in the controller
@@ -987,6 +999,10 @@ func (m *MachineManager) Update(ctx context.Context) error {
 		LogFieldMetal3Machine, m.Metal3Machine.Name,
 		LogFieldHost, host.Name)
 
+	if externallyProvisioned(host) {
+		return externallyProvisionedError(host)
+	}
+
 	if err = m.WaitForM3Metadata(ctx); err != nil {
 		return err
 	}
@@ -1158,7 +1174,7 @@ func (m *MachineManager) chooseHost(ctx context.Context) (*bmov1alpha1.BareMetal
 			if !m.nodeReuseLabelMatches(ctx, &host) {
 				continue
 			}
-		} else if host.Spec.ConsumerRef != nil {
+		} else if host.Spec.ConsumerRef != nil || externallyProvisioned(&host) {
 			continue
 		}
 		if host.GetDeletionTimestamp() != nil {
@@ -1214,6 +1230,9 @@ func (m *MachineManager) chooseHost(ctx context.Context) (*bmov1alpha1.BareMetal
 	// If there are hosts with nodeReuseLabelName:
 	if len(availableHostsWithNodeReuse) != 0 {
 		for _, host := range availableHostsWithNodeReuse {
+			if externallyProvisioned(host) {
+				return nil, "", externallyProvisionedError(host)
+			}
 			// Build list of hosts in Ready state with nodeReuseLabelName
 			hostsInAvailableStateWithNodeReuse := []*bmov1alpha1.BareMetalHost{}
 			// Build list of hosts in any other state than Ready state with nodeReuseLabelName
