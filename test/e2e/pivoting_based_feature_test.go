@@ -21,6 +21,12 @@ var (
 	targetCluster       framework.ClusterProxy
 )
 
+// targetCluster is shared by all specs. Reset it so that a spec failing before
+// its cluster is up does not use the deleted cluster of an earlier spec.
+var _ = BeforeEach(func() {
+	targetCluster = nil
+})
+
 /*
  * Pivoting-based feature tests
  * This test evaluates capm3 feature in a pivoted cluster, which means migrating resources and control components from

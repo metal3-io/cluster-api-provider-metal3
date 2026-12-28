@@ -193,6 +193,11 @@ func DumpSpecResourcesAndCleanup(ctx context.Context,
 	bootstrapClusterProxy.CollectWorkloadClusterLogs(ctx, namespace, clusterName, artifactFolder)
 
 	By("Fetch logs from target cluster")
+	// The caller has no proxy if the spec failed while creating the cluster,
+	// which is when the workload cluster logs are needed the most.
+	if targetClusterProxy == nil {
+		targetClusterProxy = getWorkloadClusterIfExists(ctx, bootstrapClusterProxy, namespace, clusterName)
+	}
 	if targetClusterProxy != nil {
 		err := FetchClusterLogs(targetClusterProxy, filepath.Join(artifactFolder, targetClusterProxy.GetName(), "logs"))
 		if err != nil {
@@ -263,6 +268,24 @@ func DumpSpecResourcesAndCleanup(ctx context.Context,
 		}, intervalsGetter(specName, "wait-delete-cluster")...).Should(Succeed())
 		Logf("Metal3Datas and Metal3DataClaims are deleted")
 	}
+}
+
+// getWorkloadClusterIfExists returns a proxy for the workload cluster, or nil if
+// there is none. It checks for the objects first since GetWorkloadCluster fails
+// the spec when they are missing, which would abort the cleanup.
+func getWorkloadClusterIfExists(ctx context.Context, bootstrapClusterProxy framework.ClusterProxy, namespace string, clusterName string) framework.ClusterProxy {
+	c := bootstrapClusterProxy.GetClient()
+	key := client.ObjectKey{Namespace: namespace, Name: clusterName}
+	if err := c.Get(ctx, key, &clusterv1.Cluster{}); err != nil {
+		Logf("Couldn't get Cluster %s: %v", key, err)
+		return nil
+	}
+	key.Name += "-kubeconfig"
+	if err := c.Get(ctx, key, &corev1.Secret{}); err != nil {
+		Logf("Couldn't get kubeconfig Secret %s: %v", key, err)
+		return nil
+	}
+	return bootstrapClusterProxy.GetWorkloadCluster(ctx, namespace, clusterName)
 }
 
 // EnsureImage makes sure that the node image for the given OS (from the $OS
