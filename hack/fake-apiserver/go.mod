@@ -3,7 +3,7 @@ module github.com/metal3-io/cluster-api-provider-metal3/hack/fake-apiserver
 go 1.25.0
 
 require (
-	github.com/metal3-io/baremetal-operator/apis v0.13.7
+	github.com/metal3-io/baremetal-operator/apis v0.13.8
 	github.com/metal3-io/cluster-api-provider-metal3/api v1.13.2
 	go.uber.org/zap v1.28.0
 	k8s.io/api v0.35.12

@@ -247,8 +247,8 @@ github.com/mattn/go-runewidth v0.0.16 h1:E5ScNMtiwvlvB5paMFdw9p4kSQzbXFikJ5SQO6T
 github.com/mattn/go-runewidth v0.0.16/go.mod h1:Jdepj2loyihRzMpdS35Xk/zdY8IAYHsh153qUoGf23w=
 github.com/mattn/go-sqlite3 v1.14.22 h1:2gZY6PC6kBnID23Tichd1K+Z0oS6nE/XwU+Vz/5o4kU=
 github.com/mattn/go-sqlite3 v1.14.22/go.mod h1:Uh1q+B4BYcTPb+yiD3kU8Ct7aC0hY9fxUwlHK0RXw+Y=
-github.com/metal3-io/baremetal-operator/apis v0.13.7 h1:bhMT/b6OGvPZVJl3LOIUrFTQHZg6YjJBxyft0CI9LxE=
-github.com/metal3-io/baremetal-operator/apis v0.13.7/go.mod h1:M+w+VE/gJ7bbic7RyymCi+8uyWjwLZO9GcdqTu8Wn0Q=
+github.com/metal3-io/baremetal-operator/apis v0.13.8 h1:6i4Ihxu4v64IdcNQrsibzYrib9YiCIVKV+H4AMa/Cy4=
+github.com/metal3-io/baremetal-operator/apis v0.13.8/go.mod h1:jWc6s/6B+Y8MvWPbGy1uerYWHeeB7z2ZctljyLS8Tl0=
 github.com/metal3-io/ip-address-manager/api v1.13.8 h1:Tuskmd9VkJ9b8gqzx4bkdwDzDG93WrGftQR/JqmXwwo=
 github.com/metal3-io/ip-address-manager/api v1.13.8/go.mod h1:AdO8o4d4+MvgOtJS6ReVM8ZLIRVmcO31CmUU4gVTQW8=
 github.com/metal3-io/ironic-standalone-operator/api v0.8.2 h1:UJoi3bzNsFdNVXEPc9OXjItpZCgA5y//6O1ZWDzLD3I=
