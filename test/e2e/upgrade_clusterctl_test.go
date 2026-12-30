@@ -240,7 +240,7 @@ var _ = Describe("When testing cluster upgrade from releases (v1.13=>current)", 
 	})
 
 	AfterEach(func() {
-		By("Collecting logs from the bootstrap cluster after clusterctl upgrade test (v1.12=>current)")
+		By("Collecting logs from the bootstrap cluster after clusterctl upgrade test (v1.13=>current)")
 		err := FetchClusterLogs(bootstrapClusterProxy, filepath.Join(artifactFolder, testName, "afterEach-logs"))
 		if err != nil {
 			Logf("Error fetching logs: %v", err)
