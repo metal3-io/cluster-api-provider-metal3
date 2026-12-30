@@ -138,6 +138,15 @@ func (r *Metal3LabelSyncReconciler) Reconcile(ctx context.Context, req ctrl.Requ
 		controllerLog.Info("Unknown GroupVersionKind in BareMetalHost Consumer Ref", "groupversion", host.Spec.ConsumerRef.GroupVersionKind())
 		return ctrl.Result{}, nil
 	}
+	// A BareMetalHost can only be consumed by a Metal3Machine in its own namespace.
+	// Refuse cross-namespace references so that labels from this host are never
+	// synced to a node belonging to a cluster in another namespace.
+	if host.Spec.ConsumerRef.Namespace != host.Namespace {
+		controllerLog.Info("Ignoring BareMetalHost with cross-namespace ConsumerRef",
+			baremetal.LogFieldHostNamespace, host.Namespace,
+			baremetal.LogFieldNamespace, host.Spec.ConsumerRef.Namespace)
+		return ctrl.Result{}, nil
+	}
 
 	controllerLog.V(baremetal.VerbosityLevelTrace).Info("Fetching Metal3Machine from ConsumerRef")
 	capm3Machine := &infrav1.Metal3Machine{}
@@ -157,6 +166,19 @@ func (r *Metal3LabelSyncReconciler) Reconcile(ctx context.Context, req ctrl.Requ
 	}
 	controllerLog = controllerLog.WithValues(baremetal.LogFieldMetal3Machine, capm3MachineKey.Name)
 	controllerLog.V(baremetal.VerbosityLevelTrace).Info("Found Metal3Machine")
+
+	_, hostName, err := cache.SplitMetaNamespaceKey(capm3Machine.Annotations[baremetal.HostAnnotation])
+	if err != nil {
+		return ctrl.Result{}, fmt.Errorf("could not parse host annotation: %w", err)
+	}
+	if hostName == "" {
+		controllerLog.Info("Metal3Machine has no BareMetalHost annotation yet, will retry")
+		return ctrl.Result{RequeueAfter: requeueAfter}, nil
+	}
+	if hostName != host.Name {
+		controllerLog.Info("Metal3Machine does not reference this BareMetalHost, skipping")
+		return ctrl.Result{}, nil
+	}
 
 	// Fetch the Machine.
 	controllerLog.V(baremetal.VerbosityLevelTrace).Info("Fetching owner Machine")

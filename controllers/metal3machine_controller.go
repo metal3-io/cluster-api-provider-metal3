@@ -907,6 +907,17 @@ func (r *Metal3MachineReconciler) BareMetalHostToMetal3Machines(_ context.Contex
 		if host.Spec.ConsumerRef != nil &&
 			host.Spec.ConsumerRef.Kind == metal3MachineKind &&
 			host.Spec.ConsumerRef.GroupVersionKind().Group == infrav1.GroupVersion.Group {
+			// A BareMetalHost can only be consumed by a Metal3Machine in its own
+			// namespace. Ignore cross-namespace references so that a principal with
+			// write access to BareMetalHosts in one namespace cannot trigger
+			// reconciliation of Metal3Machines in another namespace.
+			if host.Spec.ConsumerRef.Namespace != host.Namespace {
+				r.Log.Info("Ignoring BareMetalHost with cross-namespace ConsumerRef",
+					baremetal.LogFieldHost, host.Name,
+					baremetal.LogFieldHostNamespace, host.Namespace,
+					baremetal.LogFieldNamespace, host.Spec.ConsumerRef.Namespace)
+				return []ctrl.Request{}
+			}
 			return []ctrl.Request{
 				{
 					NamespacedName: types.NamespacedName{
