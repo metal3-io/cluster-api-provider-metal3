@@ -274,10 +274,10 @@ github.com/mattn/go-runewidth v0.0.19 h1:v++JhqYnZuu5jSKrk9RbgF5v4CGUjqRfBm05byF
 github.com/mattn/go-runewidth v0.0.19/go.mod h1:XBkDxAl56ILZc9knddidhrOlY5R/pDhgLpndooCuJAs=
 github.com/mattn/go-sqlite3 v1.14.22 h1:2gZY6PC6kBnID23Tichd1K+Z0oS6nE/XwU+Vz/5o4kU=
 github.com/mattn/go-sqlite3 v1.14.22/go.mod h1:Uh1q+B4BYcTPb+yiD3kU8Ct7aC0hY9fxUwlHK0RXw+Y=
-github.com/metal3-io/baremetal-operator/apis v0.15.0-rc.0 h1:j4ssPAciagPq1UEoaNTpTPSCgJgncs+Zcrvl/cgNP6o=
-github.com/metal3-io/baremetal-operator/apis v0.15.0-rc.0/go.mod h1:vx6VIs0MZFHyONhHVvrfoQbw69fMQf8PW84bUvHmYvU=
-github.com/metal3-io/ip-address-manager/api v1.15.0-rc.0 h1:c0dOlS+2NZLbS87mcc7d9OBiV+dLvVJ9NbunF8jpi5c=
-github.com/metal3-io/ip-address-manager/api v1.15.0-rc.0/go.mod h1:5ewviH00fn4LhK3hP24lswbfVTd0ArCpuk5CDwB9YRM=
+github.com/metal3-io/baremetal-operator/apis v0.15.0 h1:i7ZlxC4U1nzbHZjDBIx17lfSXYlDfLzh9M9yz2h7EDM=
+github.com/metal3-io/baremetal-operator/apis v0.15.0/go.mod h1:Eyc69UWmNGgtMGkt46PL4C7FDYEK4onsj3ndUTLbJRw=
+github.com/metal3-io/ip-address-manager/api v1.15.0 h1:4AsuzJmDptzvY6r4PSm9eeMIYA8WjZ5tnYvQcHhBsnI=
+github.com/metal3-io/ip-address-manager/api v1.15.0/go.mod h1:xhRus8gjy0qhJJgBZb+kp5NnmtGD0RBFl3UhV3x1WVA=
 github.com/metal3-io/ironic-standalone-operator/api v0.13.0 h1:2WlTGc+mCDm+shwep2kpjYKZJA1k98aMtTLRzzjXcGk=
 github.com/metal3-io/ironic-standalone-operator/api v0.13.0/go.mod h1:ElgIDkaBj7BR5mLEfozgUNXnVt3F6NxzyObTRR4p+b0=
 github.com/mfridman/tparse v0.18.0 h1:wh6dzOKaIwkUGyKgOntDW4liXSo37qg5AXbIhkMV3vE=
