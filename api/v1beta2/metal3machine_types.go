@@ -220,7 +220,7 @@ type Metal3MachineStatus struct {
 	// +optional
 	// +listType=atomic
 	// +kubebuilder:validation:MinItems=1
-	// +kubebuilder:validation:MaxItems=32
+	// +kubebuilder:validation:MaxItems=256
 	Addresses []clusterv1.MachineAddress `json:"addresses,omitempty"`
 
 	// failureDomain is the failure domain of the BareMetalHost this
